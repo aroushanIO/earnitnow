@@ -23,7 +23,18 @@ html:not([data-oj-session=signed-in]) :is(.header__menu-list, .oj-home-nav, .hea
     border-radius: 8px;
     font: 400 16px/1.25 Inter, system-ui, sans-serif;
   }
-  .header__menu-list .tab-m { font: inherit; }
+  .header__menu-list .tab-wrapper-m.is-reversed .tab-m {
+    height: auto;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    box-shadow: none;
+    font: inherit;
+  }
+  :is(.header__menu-list .header__menu-list-link, .oj-home-nav > a):not([aria-current="page"]):hover {
+    color: #202020;
+    background-color: #fafafa;
+  }
 }
 header :is(.header__menu-list-link, .header__submenu-title > a, .oj-home-nav > a)[aria-current="page"] {
   color: #171717;
