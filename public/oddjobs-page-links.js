@@ -1,4 +1,4 @@
-const pages = new Set(["/", "/about", "/search", "/sona", "/research", "/staking", "/ai-market", "/profile"]);
+const pages = new Set(["/", "/about", "/search", "/sona", "/research", "/staking", "/ai-market", "/profile", "/work"]);
 const pagePath = location.pathname.replace(/\/$/, "") || "/";
 const unavailable = "#feature-unavailable";
 const walletAction = /^(trade|stake|unstake|governance)$/i;
@@ -60,6 +60,8 @@ function clerkFlowUrl(marker) {
   if (location.pathname.replace(/\/$/, "") === "/ai-market" && /^[0-9a-f-]{36}$/.test(agentId || "")) {
     url.searchParams.set("agent", agentId);
   }
+  const listing = new URL(location.href).searchParams.get("listing");
+  if (pagePath === "/work" && /^[a-z0-9-]{1,40}$/.test(listing || "")) url.searchParams.set("listing", listing);
   return url.href;
 }
 

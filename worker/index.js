@@ -1,3 +1,4 @@
+import { workApi, handleWork } from "./work-board.js";
 import { teamApi, handleTeam } from "./agent-team.js";
 import { companyApi, CompanyError, handleCompany } from "./company-profile.js";
 import { ChatError, mayGenerateImages, runAgentChat } from "./agent-chat.js";
@@ -299,8 +300,15 @@ export default {
     const { pathname } = new URL(request.url);
     const isCompany = pathname === companyApi || pathname.startsWith(companyApi + "/");
     const isTeam = pathname === teamApi;
-    if (!isCompany && !isTeam && pathname !== api && !pathname.startsWith(api + "/")) return env.ASSETS.fetch(request);
+    const isWork = pathname === workApi || pathname.startsWith(workApi + "/");
+    if (!isCompany && !isTeam && !isWork && pathname !== api && !pathname.startsWith(api + "/")) return env.ASSETS.fetch(request);
     try {
+      if (isWork) {
+        if (!env.DB) throw new Problem(503, "The work board is temporarily unavailable.");
+        if (request.method !== "GET" && request.headers.get("Origin") !== siteOrigin) throw new Problem(403, "Invalid request origin.");
+        if (Number(request.headers.get("Content-Length")) > 20000) throw new Problem(413, "This listing is too long.");
+        return await handleWork(request, env, await authenticatedUser(request));
+      }
       if (isTeam) {
         if (!env.DB) throw new Problem(503, "Agent teams are temporarily unavailable.");
         if (request.method !== "GET" && request.headers.get("Origin") !== siteOrigin) throw new Problem(403, "Invalid request origin.");

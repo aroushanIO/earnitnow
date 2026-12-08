@@ -4,6 +4,6 @@
   "assets": {
     "directory": "../client",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/oddjobs/agents", "/api/oddjobs/agents/*", "/api/oddjobs/company", "/api/oddjobs/company/*", "/api/oddjobs/team"]
+    "run_worker_first": ["/api/oddjobs/agents", "/api/oddjobs/agents/*", "/api/oddjobs/company", "/api/oddjobs/company/*", "/api/oddjobs/team", "/api/oddjobs/work", "/api/oddjobs/work/*"]
   }
 }
