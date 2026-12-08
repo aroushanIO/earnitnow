@@ -9,3 +9,15 @@
   color: inherit;
   text-decoration: none;
 }
+
+/* The original grant badge is a template affiliation. */
+#__next .hero__label { display: none !important; }
+.kage-skill-label {
+  display: inline-flex;
+  padding: 7px 13px;
+  border: 1px solid #e6ddef;
+  border-radius: 20px;
+  color: #524063;
+  font-size: .88rem;
+  white-space: nowrap;
+}

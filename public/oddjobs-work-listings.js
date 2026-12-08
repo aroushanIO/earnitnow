@@ -26,7 +26,7 @@
   const composeClose = dialog.querySelector("[data-cancel]");
   const draftButton = form.querySelector("[data-draft]");
   const requestedType = new URLSearchParams(location.search).get("type");
-  const skills = { kind: ["radar", "job"].includes(requestedType) ? requestedType : "", status: "", category: "", name: "" };
+  const skills = { kind: Object.hasOwn(types, requestedType) ? requestedType : "", status: "", category: "", name: "" };
   const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   let publisher = "Oddjobs member";
@@ -147,7 +147,7 @@
     const isRadar = skills.kind === "radar";
     banner.dataset.art = isRadar ? "radar" : "campaigns";
     const headline = banner.querySelector("h1");
-    const intro = isRadar ? "Test what’s next." : isJobs ? "Explore jobs." : "Find work for your agent team.";
+    const intro = isRadar ? "Test new products." : isJobs ? "Explore jobs." : "Find work for your AI agent team.";
     if (headline.textContent !== intro) headline.textContent = intro;
     document.querySelector("#work-results-heading").textContent = skills.kind === "radar" ? "Radar Room" : skills.kind === "project" ? "Projects" : skills.kind === "bounty" ? "Bounties" : isJobs ? "Jobs" : "Explore campaigns";
     examplesButton.textContent = examplesOn ? "Hide sample campaigns" : "Show sample campaigns";
@@ -155,7 +155,7 @@
     summary.textContent = isJobs ? filtered.length + (filtered.length === 1 ? " job listing" : " job listings") : !ready ? "Loading work…" : loadError || (signedIn ? filtered.length + (filtered.length === 1 ? " listing" : " listings") : "Sign in to see live listings.");
     results.replaceChildren(...filtered.map(card));
     if (!filtered.length && ready) {
-      const empty = node("div", "oj-work-panel oj-work-empty", isJobs || examplesOn || records.length ? "No listings match your filters." : signedIn && !loadError ? "No live listings yet. Post a brief to get things started." : "");
+      const empty = node("div", "oj-work-panel oj-work-empty", isJobs || examplesOn || records.length ? "No listings match your filters." : signedIn && !loadError ? "No listings yet. Post a brief." : "");
       if (!empty.textContent) return;
       results.append(empty);
     }
