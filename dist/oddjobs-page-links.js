@@ -4,6 +4,8 @@ const unavailable = "#feature-unavailable";
 const walletAction = /^(trade|stake|unstake|governance)$/i;
 const hostedSignIn = location.hostname === "oddjobs-agents.abhishekroushan2194.chatgpt.site";
 const providers = ["Claude", "ChatGPT", "Google", "X", "MetaMask"];
+const clerkProviders = new Set(["Google", "X", "MetaMask"]);
+const clerkSignUp = "https://capital-vulture-8609.accounts.dev/sign-up";
 const signupControl = "a[href], button";
 
 function decorateSignup(control) {
@@ -23,17 +25,23 @@ function showSignup() {
     dialog = document.createElement("dialog");
     dialog.id = "oddjobs-signup";
     dialog.setAttribute("aria-labelledby", "oddjobs-signup-title");
-    dialog.innerHTML = '<form method="dialog"><button class="oddjobs-signup-close" aria-label="Close sign-up options">×</button></form><h2 id="oddjobs-signup-title">Sign up for Oddjobs</h2><div class="oddjobs-signup-options"></div>';
+    dialog.innerHTML = '<form method="dialog"><button class="oddjobs-signup-close" aria-label="Close sign-up options">×</button></form><h2 id="oddjobs-signup-title">Sign up for Oddjobs</h2><p class="oddjobs-signup-help">Choose Google, X, or MetaMask again on the Clerk sign-up screen.</p><div class="oddjobs-signup-options"></div>';
     const options = dialog.querySelector(".oddjobs-signup-options");
     for (const provider of providers) {
-      const canSignIn = provider === "ChatGPT" && hostedSignIn;
+      const usesChatGPT = provider === "ChatGPT" && hostedSignIn;
+      const usesClerk = clerkProviders.has(provider);
+      const canSignIn = usesChatGPT || usesClerk;
       const control = document.createElement(canSignIn ? "a" : "button");
       control.className = "oddjobs-signup-option";
       control.append("Sign up with " + provider);
-      if (canSignIn) {
-        const returnTo = location.pathname + location.search;
-        control.href = "/signin-with-chatgpt?" + new URLSearchParams({ return_to: returnTo });
+      if (usesChatGPT) {
+        control.href = "/signin-with-chatgpt?" + new URLSearchParams({ return_to: location.pathname });
         control.target = "_top";
+      } else if (usesClerk) {
+        const portal = new URL(clerkSignUp);
+        if (hostedSignIn) portal.searchParams.set("redirect_url", location.origin + location.pathname);
+        control.href = portal.href;
+        control.referrerPolicy = "origin";
       } else {
         control.type = "button";
         control.disabled = true;
