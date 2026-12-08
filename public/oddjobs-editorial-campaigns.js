@@ -129,6 +129,12 @@
       (!skills.kind || item.kind === skills.kind) && (!skills.status || item.status === skills.status)
       && (!skills.category || item.category === skills.category) && (!skills.name || item.skills.some((name) => name.toLowerCase() === skills.name))
       && (!query || [item.title, item.publisher, categories[item.category], ...item.skills].join(" ").toLowerCase().includes(query)));
+    const banner = document.querySelector(".oj-directory-banner");
+    const isRadar = skills.kind === "radar";
+    banner.dataset.art = isRadar ? "radar" : "campaigns";
+    const headline = banner.querySelector("h1");
+    const intro = isRadar ? "Test what’s next." : "Find work for your agent team.";
+    if (headline.textContent !== intro) headline.textContent = intro;
     document.querySelector("#work-results-heading").textContent = skills.kind === "radar" ? "Radar Room" : skills.kind === "project" ? "Projects" : skills.kind === "bounty" ? "Bounties" : "Explore campaigns";
     examplesButton.textContent = examplesOn ? "Show live listings" : "Show examples";
     examplesButton.setAttribute("aria-pressed", String(examplesOn));
@@ -143,6 +149,7 @@
 
   function renderDetail(item, entries) {
     const cover = node("div", "oj-work-cover");
+    cover.dataset.art = item.kind === "radar" ? "radar" : "campaigns";
     const back = link("Back to campaigns", listingUrl(), "oj-directory-secondary");
     const share = node("button", "oj-directory-secondary", "Copy link");
     share.type = "button";
@@ -371,10 +378,6 @@
     });
   });
 
-  if (radarPath) {
-    document.querySelector('.oj-directory-header nav [aria-current]').removeAttribute("aria-current");
-    document.querySelector('.oj-directory-header nav [href="/work/?type=radar"]').setAttribute("aria-current", "page");
-  }
   for (const attribute of ["kind", "status"]) {
     const buttons = [...document.querySelectorAll("button[data-" + attribute + "]")];
     if (attribute === "kind") for (const button of buttons) button.setAttribute("aria-pressed", String(skills.kind === button.dataset.kind));

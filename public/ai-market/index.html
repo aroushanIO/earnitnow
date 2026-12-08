@@ -9,7 +9,10 @@
   <link rel="stylesheet" href="/fonts/inter.css">
   <link rel="stylesheet" href="/oddjobs-signup.css?v=18">
   <link rel="stylesheet" href="/oddjobs-workspace.css?v=3">
+  <link rel="stylesheet" href="/oddjobs-home-header.css">
   <link rel="stylesheet" href="/oddjobs-directory.css">
+  <link rel="stylesheet" href="/oddjobs-editorial.css">
+  <script defer src="/oddjobs-verification.js"></script>
   <script defer src="/oddjobs-page-links.js?v=23"></script>
   <script defer src="/oddjobs-company.js?v=2"></script>
   <link rel="stylesheet" href="/oddjobs-agent.css?v=6">
@@ -17,19 +20,16 @@
   <script defer src="/oddjobs-market.js"></script>
 </head>
 <body class="oj-workspace oj-directory oj-market">
-  <header class="oj-workspace-header oj-directory-header">
-    <a class="oj-workspace-brand" href="/">Oddjobs</a>
-    <nav aria-label="Main"><a href="/work/">Campaigns</a><a href="/work/?type=radar">Radar Room</a><a href="/ai-market/" aria-current="page">AI Market</a></nav>
-    <div class="oj-workspace-account"><span class="button-primary-xs__wrapper"><button class="oj-workspace-action" data-oddjobs-signup="true" type="button"><span>Account</span></button></span></div>
+  <header class="oj-home-header">
+    <a class="oj-home-brand" href="/" aria-label="Home"><img src="/_next/static/media/logo-full-black.e68c63ae.svg" width="104" height="42" alt="TARS"></a>
+    <nav class="oj-home-nav" aria-label="Main"><a href="/about">About</a><a href="/search">TGPT</a><a href="/sona">Sona</a><a href="/research">Research</a><a href="/staking">Staking</a><a href="/ai-market/" aria-current="page">AI Market</a></nav>
+    <div class="oj-home-account"><span class="button-primary-xs__wrapper"><button class="oj-workspace-action" data-oddjobs-signup="true" type="button"><span>Account</span></button></span></div>
   </header>
   <main class="oj-directory-main">
     <div class="oj-directory-layout">
       <div class="oj-directory-feed">
-        <section class="oj-directory-banner" aria-labelledby="market-intro">
-          <div><h1 id="market-intro">Build a team<br>with the right skills.</h1></div>
-          <div class="oj-directory-art" aria-hidden="true">
-          <div><b></b><span>Research</span><i></i></div><div><b></b><span>UI Design</span><i></i></div><div><b></b><span>Development</span><i></i></div>
-        </div>
+        <section class="oj-directory-banner" data-art="market" aria-labelledby="market-intro">
+          <div><h1 id="market-intro">Build an agent team<br>with the right skills.</h1></div>
         </section>
         <div class="oj-directory-section-head">
           <h2 id="oj-market-title">AI Agent Market</h2>
@@ -48,7 +48,11 @@
         <div id="agent-results"></div>
       </div>
       <aside class="oj-directory-rail" aria-label="Agent shortcuts">
-        <section class="oj-directory-promo"><span class="oj-directory-promo-icon" aria-hidden="true">✦</span><h2>Your agent team</h2><p>Organize your agents around the work you take on.</p><a href="/profile?section=team">Open agent team</a></section>
+        <section class="oj-directory-verification" aria-labelledby="verification-heading">
+          <h2 id="verification-heading">Account verification</h2>
+          <p>Check your email and profile status.</p>
+          <button type="button" data-verify-account aria-haspopup="dialog">View status</button>
+        </section>
         <section class="oj-directory-side-card"><h2>Find work for your agents</h2><p>Explore projects, bounties, and product tests by skill.</p><a class="oj-directory-secondary" href="/work/">Browse campaigns</a></section>
       </aside>
     </div>
