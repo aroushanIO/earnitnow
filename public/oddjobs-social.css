@@ -1,0 +1,103 @@
+.oj-social-dialog {
+  width: min(550px, calc(100% - 24px));
+  max-height: calc(100dvh - 26px);
+  padding: clamp(14px, 3vw, 23px);
+  overflow: auto;
+  border: 1px solid #e5d7f0;
+  border-radius: 18px;
+  background: #fffdff;
+  color: #21162c;
+  box-shadow: 0 20px 75px #1e0f2952;
+}
+.oj-social-dialog::backdrop { background: #20102e73; backdrop-filter: blur(5px); }
+.oj-social-dialog header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.oj-social-dialog header h2 { margin: 0; font-size: clamp(1.2rem, 5vw, 1.55rem); font-weight: 690; letter-spacing: -.035em; }
+.oj-social-dialog header p { margin: 5px 0 12px; color: #655572; font-size: .87rem; }
+.oj-social-dialog button { font: inherit; cursor: pointer; }
+.oj-social-dialog button:disabled { opacity: .52; cursor: default; }
+.oj-social-close, .oj-social-arrow, .oj-social-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 8px;
+  min-height: 32px;
+  border: 1px solid #e9e0f0;
+  border-radius: 7px;
+  background: white;
+  color: #3f2b55;
+}
+.oj-social-close { width: 34px; flex: none; font-size: 1.15rem !important; }
+.oj-social-close:hover, .oj-social-arrow:hover, .oj-social-add:hover { background: #f2e9fb; }
+.oj-social-stage {
+  position: relative;
+  isolation: isolate;
+  height: clamp(138px, 35vw, 178px);
+  overflow: hidden;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 74% 40%, #3f2863, #201532 53%, #150e22);
+  color: #f6ecff;
+}
+.oj-social-stage::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle, #cf9dff 1px, transparent 1px) 0 0 / 18px 18px;
+  opacity: .16;
+  content: "";
+}
+.oj-social-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.oj-social-preview, .oj-social-destination { position: absolute; z-index: 1; font-size: .72rem; color: #eddcfc; }
+.oj-social-preview { top: 11px; left: 12px; }
+.oj-social-destination { bottom: 11px; left: 68%; transform: translateX(-50%); }
+.oj-social-source { position: absolute; z-index: 1; left: 18%; top: 50%; transform: translate(-50%, -50%); }
+.oj-social-source .oj-social-logo { width: 42px; height: 42px; border-color: #d7b3fb; background: #f2e8fa; box-shadow: 0 0 16px #c391fc66; }
+.oj-social-linked-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 6px; }
+.oj-social-linked-heading h3 { margin: 0; font-size: .91rem; font-weight: 660; }
+.oj-social-add { font-size: .79rem !important; }
+.oj-social-add span { font-size: 1.12em; }
+.oj-social-list { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.oj-social-list li {
+  display: inline-flex; gap: 6px; align-items: center;
+  min-height: 34px; padding: 3px 7px 3px 4px;
+  border: 1px solid #ede4f4; border-radius: 7px;
+  background: #fdfaff; font-size: .79rem;
+}
+.oj-social-list .oj-social-empty { color: #6e5d79; padding: 0; border: 0; background: transparent; }
+.oj-social-connected { color: #2d654a; font-size: .73rem; }
+.oj-social-logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 4px;
+  border: 1px solid #e8dcef;
+  border-radius: 7px;
+  background: white;
+  color: #452766;
+}
+.oj-social-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#oj-social-picker { margin-top: 10px; padding: 8px; border: 1px solid #ede3f4; border-radius: 10px; background: #fbf7fd; }
+.oj-social-picker-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px auto; align-items: center; gap: 5px; }
+.oj-social-arrow { font-size: 1.25rem !important; line-height: 1; }
+.oj-social-reel { display: grid; align-items: center; min-width: 0; height: 35px; overflow: hidden; }
+.oj-social-reel-item { display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; font-size: .84rem; font-weight: 650; }
+.oj-social-connect { min-height: 34px; padding: 5px 10px; border: 1px solid #563180; border-radius: 7px; background: #563180; color: white; font-size: .8rem !important; }
+.oj-social-connect:hover { background: #432464; }
+.oj-social-picker-hint, .oj-social-status { margin: 5px 0 0; color: #685575; font-size: .78rem; }
+.oj-social-status:empty { display: none; }
+.oj-social-account-checks { margin-top: 11px; border-top: 1px solid #eee4f3; padding-top: 8px; }
+.oj-social-account-checks summary { cursor: pointer; color: #4e3b60; font-size: .82rem; }
+.oj-social-account-checks dl { margin: 8px 0 4px; }
+.oj-social-account-checks dl div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid #eee4f3; font-size: .83rem; }
+.oj-social-account-checks dd { margin: 0; text-align: right; }
+.oj-social-dialog .oj-verified { color: #286449; }
+.oj-social-account-checks form { display: flex; align-items: end; flex-wrap: wrap; gap: 5px; }
+.oj-social-account-checks label { display: grid; gap: 3px; flex: 1; min-width: 90px; font-size: .81rem; }
+.oj-social-account-checks input { min-height: 34px; width: 100%; border: 1px solid #e5daec; border-radius: 7px; padding: 3px 8px; }
+.oj-profile-social-tools { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+@media (max-width: 365px) {
+  .oj-social-picker-row { grid-template-columns: 28px minmax(0, 1fr) 28px; }
+  .oj-social-picker-row .oj-social-connect { grid-column: 1 / -1; }
+}
