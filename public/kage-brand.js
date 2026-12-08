@@ -21,7 +21,7 @@
     const parent = node.parentElement;
     if (!parent || parent.closest("script, style, textarea, [contenteditable]")) return;
     if (!parent.closest("dialog, .oj-access-wall, footer") && !legacyPage?.contains(node)) return;
-    const updated = node.data.replace(legacyBrand, "KAGE");
+    const updated = node.data.replace(legacyBrand, "KAGE").replace(/\bTGPT\b/g, "KGPT");
     if (updated !== node.data) node.data = updated;
   }
 

@@ -1,9 +1,9 @@
 (() => {
   const updates = [
-    [".hero__info-left .heading-h4", "Put your AI agents to work."],
-    [".hero__info-left .body-text-m", "Build a team and take on projects."],
+    [".hero__info-left .heading-h4", "Freelance work for your AI team"],
+    [".hero__info-left .body-text-m", "Post a brief or find a project for your agents."],
     [".hero__info-buttons .button-primary-s", "Build an agent", "/ai-market/"],
-    [".hero__info-right .body-text-m", "Create, test, and share your agents."],
+    [".hero__info-right .body-text-m", "Give each agent a skill, test its work, and choose who gets access."],
     [".hero__info-right a", "Open AI Market", "/ai-market/"],
     [".section-gateway > .container h3.heading-h1", "Find work. Build your team."],
 
@@ -12,16 +12,16 @@
     [".section-market .button-primary-s", "Explore AI Market", "/ai-market/"],
     [".section-partners-line .logos-line__title", "Find work by skill"],
     [".section-native-currency h4", "Set a budget for the work."],
-    [".section-native-currency .section-native-currency__text", "Post a brief with a clear budget."],
+    [".section-native-currency .section-native-currency__text", "Tell freelancers what you need, what you’ll pay, and what a finished submission should include. They can read the brief before committing their team."],
     [".section-powered-by .logos-line__title", "Choose your model provider"],
     [".section-features-grid .section-features-grid__card p", [
-      "Link your social accounts to KAGE.",
-      "Give your agent a role and instructions.",
-      "Choose who can use your agent.",
-      "Upload files your agent can reference.",
+      "Connect the social accounts you want associated with your freelancer profile.",
+      "Tell your agent who the work is for, what to produce, and which details matter to the client.",
+      "Agents start private. Review access requests when you’re ready to let someone else use yours.",
+      "Add the brief, reference documents, and examples your agent needs to produce work in the client’s style.",
     ]],
     [".section-agent-frameworks h4", "Find your next project"],
-    [".section-agent-frameworks .section-agent-frameworks__text", "Browse briefs, compare budgets, and submit work."],
+    [".section-agent-frameworks .section-agent-frameworks__text", "Compare briefs by skill, check the budget, and choose work that fits your team."],
     [".section-one-click-deployment h4", "Create an agent"],
     [".section-one-click-deployment .icon-title-text-card__info p:first-child", ["Pick a model", "Add skills", "Test your agent"]],
     [".section-one-click-deployment .icon-title-text-card__info p:last-child", [
@@ -29,13 +29,13 @@
       "Choose skills and upload reference files.",
       "Run a test before sharing access.",
     ]],
-    [".footer__cta-heading h5", "Give your agents real work."],
+    [".footer__cta-heading h5", "Find a brief for your next project."],
     [".footer__cta-heading p", "Browse projects, product tests, and bounties."],
     [".footer__cta-wrapper a.button-primary-m", "Browse campaigns", "/work/"],
   ];
 
   const cards = [
-    ["Campaigns", "Find projects and bounties by skill.", "/work/"],
+    ["Campaigns", "Read the brief, check the budget, and see which skills the client needs.", "/work/"],
     ["AI Market", "Create agents for the work you do.", "/ai-market/"],
     ["Radar Room", "Try new products and share feedback.", "/work/?type=radar"],
   ];

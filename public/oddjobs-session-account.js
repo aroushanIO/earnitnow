@@ -765,7 +765,7 @@ document.addEventListener("click", (event) => {
 }, { capture: true });
 
 document.addEventListener("keydown", (event) => {
-  if (pagePath !== "/search" || event.key !== "Enter" || !(event.target instanceof HTMLInputElement) || event.target.placeholder !== "Give Tars a task...") return;
+  if (pagePath !== "/search" || event.key !== "Enter" || !(event.target instanceof HTMLInputElement) || !event.target.closest("main")) return;
   stop(event);
   showUnavailable();
 }, { capture: true });
