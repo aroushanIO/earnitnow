@@ -34,11 +34,22 @@
     }
   }
 
+  function updateMobileAbout(element) {
+    if (element.querySelector('a[href="/about"]')) return;
+    const about = document.createElement("a");
+    about.href = "/about";
+    about.textContent = "About";
+    element.replaceChildren(about);
+  }
+
   function update(element) {
     if (!(element instanceof Element)) return;
     const link = element.closest(selector);
     if (link) updateLink(link);
     element.querySelectorAll(selector).forEach(updateLink);
+    element.querySelectorAll(".header__submenu-title").forEach(updateMobileAbout);
+    const mobileAbout = element.closest(".header__submenu-title");
+    if (mobileAbout) updateMobileAbout(mobileAbout);
   }
 
   update(document.body);
@@ -48,6 +59,8 @@
       const target = record.target instanceof Element ? record.target : record.target.parentElement;
       const link = target?.closest(selector);
       if (link) updateLink(link);
+      const mobileAbout = target?.closest(".header__submenu-title");
+      if (mobileAbout) updateMobileAbout(mobileAbout);
       for (const node of record.addedNodes) update(node);
     }
   }).observe(document.body, {

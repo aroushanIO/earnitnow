@@ -1,0 +1,11 @@
+/* Keep the landing artwork and CTA while removing the inherited navigation groups. */
+#__next .footer__wrapper,
+#__next .header__submenu-wrapper,
+#__next .header__submenu-title :is(.icon-plus, .icon-minus) {
+  display: none !important;
+}
+.header__submenu-title > a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}

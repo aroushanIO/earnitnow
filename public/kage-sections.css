@@ -1,0 +1,60 @@
+.kage-section {
+  width: min(900px, calc(100% - 32px));
+  min-height: 58vh;
+  margin: 36px auto 54px;
+}
+.kage-section-panel {
+  padding: clamp(28px, 6vw, 65px);
+  border: 1px solid #e9dfed;
+  border-radius: 18px;
+  background: #fffcfff5;
+}
+.kage-section-panel h1 {
+  margin: 0;
+  color: #251832;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+}
+.kage-section-panel p {
+  max-width: 52ch;
+  margin: 14px 0 0;
+  color: #655873;
+  font-size: clamp(.96rem, 2vw, 1.06rem);
+  line-height: 1.65;
+}
+.kage-section-panel a {
+  display: inline-flex;
+  margin-top: 22px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: #372052;
+  color: #fff;
+  text-decoration: none;
+  font-size: .89rem;
+  font-weight: 650;
+}
+.kage-section-panel a:hover { background: #513275; }
+.kage-footer {
+  border-top: 1px solid #e8e0eb;
+  background: #fff;
+  color: #534861;
+  font: .85rem/1.5 Inter, system-ui, sans-serif;
+}
+.kage-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 18px 0;
+}
+.kage-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.kage-footer a { color: #534861; text-decoration: none; }
+.kage-footer a:is(:hover, :focus-visible) { color: #2e1649; text-decoration: underline; }
