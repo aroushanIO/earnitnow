@@ -78,7 +78,13 @@ function showSignup() {
         <p class="oddjobs-reel-status" aria-live="polite"></p>
       </div>
       <div class="oddjobs-provider-choices" role="group" aria-label="Choose a sign-in provider"></div>
-      <div class="oddjobs-protection"><span>Difficulty to break</span><strong>One provider required</strong></div>
+      <div class="oddjobs-protection">
+        <div><strong>Takeover checks</strong><span>Live sign-in: 1 required</span></div>
+        <div class="oddjobs-projection">
+          <span class="oddjobs-check-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="oddjobs-check-count" aria-live="polite"></span>
+        </div>
+      </div>
       <button class="oddjobs-reel-submit" type="button" disabled>Submit</button>
       <a class="oddjobs-signup-continue" hidden></a>
     `;
@@ -89,6 +95,9 @@ function showSignup() {
     const status = dialog.querySelector(".oddjobs-reel-status");
     const submit = dialog.querySelector(".oddjobs-reel-submit");
     const continueLink = dialog.querySelector(".oddjobs-signup-continue");
+    const checkCount = dialog.querySelector(".oddjobs-check-count");
+    const checkBars = [...dialog.querySelectorAll(".oddjobs-check-bars i")];
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const picks = [null, null, null];
     let active = 0;
     let state = "choosing";
@@ -135,11 +144,21 @@ function showSignup() {
       button.type = "button";
       button.className = "oddjobs-provider-choice";
       button.append(providerTile(provider));
-      button.addEventListener("click", () => {
-        picks[active] = provider;
-        active = picks.indexOf(null);
+      button.addEventListener("click", async (event) => {
+        if (state !== "choosing" || active < 0) return;
+        const slot = active;
+        picks[slot] = provider;
+        state = "spinning";
         render();
+
+        if (!reducedMotion.matches) await spinSlot(slots[slot], slot).catch(() => {});
+
+        active = picks.indexOf(null);
+        state = "choosing";
+        render();
+        if (!dialog.open) return;
         if (active < 0) submit.focus();
+        else if (event.detail === 0) options.find((option) => !option.button.disabled)?.button.focus();
         else slots[active].focus();
       });
       choices.append(button);
@@ -150,11 +169,15 @@ function showSignup() {
       const spinning = state === "spinning";
       const settled = state === "settled";
       cabinet.dataset.state = state;
+      const selectedCount = picks.filter(Boolean).length;
+      checkCount.textContent = selectedCount > 0 ? selectedCount + " if all required" : "Select a provider";
+      checkBars.forEach((bar, index) => { bar.dataset.filled = String(index < selectedCount); });
       slots.forEach((button, index) => {
         const pick = picks[index];
         button.setAttribute("aria-label", "Slot " + (index + 1) + (pick ? ": " + pick.name : ": empty"));
         button.setAttribute("aria-pressed", String(index === active && state === "choosing"));
         button.disabled = spinning;
+        button.dataset.filled = String(Boolean(pick) && !(spinning && index === active));
         if (!spinning) button.querySelector(".oddjobs-reel-window").replaceChildren(providerTile(pick));
       });
       for (const { button, provider } of options) {
@@ -164,11 +187,10 @@ function showSignup() {
       }
       submit.hidden = settled;
       submit.disabled = spinning || !picks.some(Boolean);
-      submit.textContent = spinning ? "Spinning…" : "Submit";
       continueLink.hidden = !settled;
-      if (spinning) status.textContent = "Spinning";
+      if (spinning) status.textContent = "Spinning slot " + (active + 1);
       else if (settled) status.textContent = "Ready to sign in";
-      else if (active < 0) status.textContent = "Ready to spin";
+      else if (active < 0) status.textContent = "Ready to submit";
       else status.textContent = "Choose slot " + (active + 1) + (picks.some(Boolean) ? " · Optional" : "");
     }
 
@@ -176,7 +198,7 @@ function showSignup() {
       const reel = button.querySelector(".oddjobs-reel-window");
       const track = document.createElement("span");
       track.className = "oddjobs-reel-strip";
-      const cycles = 3 + index;
+      const cycles = 2;
       for (let step = 0; step < providers.length * cycles; step++) {
         track.append(providerTile(providers[(step + index) % providers.length]));
       }
@@ -185,17 +207,12 @@ function showSignup() {
       const distance = reel.clientHeight * (track.childElementCount - 1);
       return track.animate(
         [{ transform: "translateY(0)" }, { transform: "translateY(-" + distance + "px)" }],
-        { duration: 760 + index * 310, easing: "cubic-bezier(.15,.63,.21,1)", fill: "forwards" },
+        { duration: 500, easing: "cubic-bezier(.15,.63,.21,1)", fill: "forwards" },
       ).finished;
     }
 
-    submit.addEventListener("click", async () => {
+    submit.addEventListener("click", () => {
       if (state !== "choosing" || !picks.some(Boolean)) return;
-      state = "spinning";
-      render();
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        await Promise.allSettled(slots.map((slot, index) => picks[index] && spinSlot(slot, index)));
-      }
       const selected = picks.find(Boolean);
       continueLink.textContent = "Continue with " + selected.name;
       const portal = new URL(clerkSignUp);
