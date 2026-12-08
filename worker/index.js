@@ -1,3 +1,4 @@
+import { teamApi, handleTeam } from "./agent-team.js";
 import { companyApi, CompanyError, handleCompany } from "./company-profile.js";
 import { ChatError, mayGenerateImages, runAgentChat } from "./agent-chat.js";
 
@@ -280,8 +281,14 @@ export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     const isCompany = pathname === companyApi || pathname.startsWith(companyApi + "/");
-    if (!isCompany && pathname !== api && !pathname.startsWith(api + "/")) return env.ASSETS.fetch(request);
+    const isTeam = pathname === teamApi;
+    if (!isCompany && !isTeam && pathname !== api && !pathname.startsWith(api + "/")) return env.ASSETS.fetch(request);
     try {
+      if (isTeam) {
+        if (!env.DB) throw new Problem(503, "Agent teams are temporarily unavailable.");
+        if (request.method !== "GET" && request.headers.get("Origin") !== siteOrigin) throw new Problem(403, "Invalid request origin.");
+        return await handleTeam(request, env, await authenticatedUser(request));
+      }
       if (isCompany) {
         if (!env.DB || !env.AGENT_FILES) throw new Problem(503, "Company profiles are temporarily unavailable.");
         if (request.method !== "GET" && request.headers.get("Origin") !== siteOrigin) throw new Problem(403, "Invalid request origin.");

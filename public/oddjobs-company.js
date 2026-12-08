@@ -23,7 +23,7 @@ function placeCompanyButton(control) {
   button.setAttribute("aria-haspopup", "dialog");
   button.addEventListener("click", async () => {
     const clerk = await restoreAccount();
-    if (clerk?.isSignedIn) showCompanyProfile(clerk);
+    if (clerk?.isSignedIn) location.assign("/profile?section=company");
   });
   group.dataset.oddjobsAccountGroup = "";
   shell.before(button);
@@ -46,7 +46,7 @@ function showAccountMenu(clerk, trigger) {
     profile.addEventListener("click", async () => {
       accountMenu.hidePopover();
       const active = await restoreAccount();
-      if (active?.isSignedIn) showProfileOverview(active);
+      if (active?.isSignedIn) location.assign("/profile");
     });
     signOut.addEventListener("click", async () => {
       accountMenu.hidePopover();
@@ -89,78 +89,6 @@ function profileLink(value, hosts) {
   return url.href;
 }
 
-function showProfileOverview(clerk) {
-  if (document.querySelector("#oddjobs-profile-overview") || !clerk.user) return;
-  const user = clerk.user;
-  const details = user.unsafeMetadata?.oddjobsProfile ?? {};
-  const badge = accountBadgeFor(user);
-  const dialog = document.createElement("dialog");
-  dialog.id = "oddjobs-profile-overview";
-  dialog.className = "oddjobs-info-dialog";
-  dialog.setAttribute("aria-labelledby", "oddjobs-profile-overview-title");
-  dialog.innerHTML = `
-    <form method="dialog"><button class="oddjobs-signup-close" type="submit" aria-label="Close profile">×</button></form>
-    <div class="oddjobs-overview-top">
-      <span class="oddjobs-overview-avatar" aria-hidden="true"></span>
-      <div><h2 id="oddjobs-profile-overview-title"></h2><p class="oddjobs-overview-handle"></p></div>
-    </div>
-    <button class="oddjobs-info-outline oddjobs-edit-profile" type="button">Edit profile</button>
-    <section class="oddjobs-info-section">
-      <h3>About</h3>
-      <p class="oddjobs-overview-bio"></p>
-      <dl class="oddjobs-overview-details"></dl>
-      <div class="oddjobs-overview-links"></div>
-    </section>
-  `;
-  const fullName = [details.firstName || user.firstName, details.lastName || user.lastName].filter(Boolean).join(" ");
-  dialog.querySelector("h2").textContent = fullName || "Your profile";
-  const handle = details.username || user.username;
-  dialog.querySelector(".oddjobs-overview-handle").textContent = handle ? "@" + handle : "";
-  const avatar = dialog.querySelector(".oddjobs-overview-avatar");
-  avatar.textContent = badge.initials;
-  if (user.hasImage && user.imageUrl?.startsWith("https://img.clerk.com/")) {
-    const image = new Image();
-    image.alt = "";
-    image.onload = () => avatar.replaceChildren(image);
-    image.src = user.imageUrl;
-  }
-  dialog.querySelector(".oddjobs-overview-bio").textContent = details.bio || "Add a bio in Edit profile.";
-  const rows = dialog.querySelector(".oddjobs-overview-details");
-  for (const [label, value] of [["Profession", details.profession], ["Location", details.location], ["Skills", details.skills]]) {
-    if (!value) continue;
-    const row = document.createElement("div");
-    const name = document.createElement("dt");
-    const body = document.createElement("dd");
-    name.textContent = label;
-    body.textContent = value;
-    row.append(name, body);
-    rows.append(row);
-  }
-  const links = dialog.querySelector(".oddjobs-overview-links");
-  for (const [label, key, hosts] of [["X", "x", ["x.com", "twitter.com"]], ["Telegram", "telegram", ["t.me", "telegram.me"]], ["GitHub", "github", ["github.com"]]]) {
-    if (typeof details[key] !== "string") continue;
-    try {
-      const href = profileLink(details[key], hosts);
-      if (!href) continue;
-      const link = document.createElement("a");
-      link.textContent = label;
-      link.href = href;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      links.append(link);
-    } catch {
-      // Older profiles may contain an invalid link.
-    }
-  }
-  dialog.querySelector(".oddjobs-edit-profile").addEventListener("click", () => {
-    dialog.close();
-    showProfile(clerk);
-  });
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
 async function companyRequest(clerk, path = "", options = {}) {
   const token = await clerk.session?.getToken();
   if (!token) throw new Error("Sign in to manage your company profile.");
@@ -176,15 +104,14 @@ async function companyRequest(clerk, path = "", options = {}) {
   return response;
 }
 
-async function showCompanyProfile(clerk) {
+async function mountCompanyProfile(clerk, mount) {
   if (companyDialog) return;
-  const dialog = document.createElement("dialog");
+  const dialog = document.createElement("section");
   companyDialog = dialog;
   dialog.id = "oddjobs-company-profile";
-  dialog.className = "oddjobs-info-dialog";
+  dialog.className = "oj-profile-inline";
   dialog.setAttribute("aria-labelledby", "oddjobs-company-title");
   dialog.innerHTML = `
-    <form method="dialog"><button class="oddjobs-signup-close" type="submit" aria-label="Close company profile">×</button></form>
     <h2 id="oddjobs-company-title">Create company profile</h2>
     <p class="oddjobs-company-intro">Your company profile and the person to contact about it.</p>
     <p class="oddjobs-company-message" role="status">Loading…</p>
@@ -226,7 +153,6 @@ async function showCompanyProfile(clerk) {
   const form = dialog.querySelector(".oddjobs-company-form");
   const fields = form.querySelector("fieldset");
   const save = form.querySelector("button");
-  const close = dialog.querySelector(".oddjobs-signup-close");
   const message = dialog.querySelector(".oddjobs-company-message");
   const heading = dialog.querySelector("h2");
   const elements = form.elements;
@@ -261,19 +187,17 @@ async function showCompanyProfile(clerk) {
       }
     });
   }
-  dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
-  dialog.addEventListener("close", () => {
+  dialog.addEventListener("oddjobs:dispose", () => {
     for (const url of objectURLs.values()) URL.revokeObjectURL(url);
     dialog.remove();
     if (companyDialog === dialog) companyDialog = undefined;
   }, { once: true });
-  document.body.append(dialog);
-  dialog.showModal();
+  mount.replaceChildren(dialog);
 
   const user = clerk.user;
   try {
     company = await (await companyRequest(clerk)).json();
-    if (!dialog.open) return;
+    if (!dialog.isConnected) return;
     const profile = user?.unsafeMetadata?.oddjobsProfile ?? {};
     elements.contactName.value = [profile.firstName || user?.firstName, profile.lastName || user?.lastName].filter(Boolean).join(" ");
     elements.contactHandle.value = profile.username || user?.username || "";
@@ -288,7 +212,7 @@ async function showCompanyProfile(clerk) {
       }
       for (const [input, path, exists] of [[elements.logo, "/logo", company.hasLogo], [elements.contactPhoto, "/contact-photo", company.hasContactPhoto]]) {
         if (exists) companyRequest(clerk, path).then((response) => response.blob())
-          .then((blob) => { if (dialog.open && !input.files.length) showImage(input, blob); }).catch(() => {});
+          .then((blob) => { if (dialog.isConnected && !input.files.length) showImage(input, blob); }).catch(() => {});
       }
     }
     message.textContent = "";
@@ -312,7 +236,6 @@ async function showCompanyProfile(clerk) {
     busy = true;
     fields.disabled = true;
     save.disabled = true;
-    close.disabled = true;
     save.textContent = "Saving…";
     message.textContent = "";
     try {
@@ -328,7 +251,6 @@ async function showCompanyProfile(clerk) {
       busy = false;
       fields.disabled = false;
       save.disabled = false;
-      close.disabled = false;
       save.textContent = company ? "Save company profile" : "Create company profile";
     }
   });
@@ -338,6 +260,5 @@ document.querySelectorAll("[data-oddjobs-signup]").forEach(placeCompanyButton);
 document.addEventListener("oddjobs:account", (event) => {
   if (event.detail?.isSignedIn) return;
   if (accountMenu?.matches(":popover-open")) accountMenu.hidePopover();
-  companyDialog?.close();
-  document.querySelector("#oddjobs-profile-overview")?.close();
+  companyDialog?.dispatchEvent(new Event("oddjobs:dispose"));
 });

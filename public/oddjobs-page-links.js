@@ -1,4 +1,4 @@
-const pages = new Set(["/", "/about", "/search", "/sona", "/research", "/staking", "/ai-market"]);
+const pages = new Set(["/", "/about", "/search", "/sona", "/research", "/staking", "/ai-market", "/profile"]);
 const pagePath = location.pathname.replace(/\/$/, "") || "/";
 const unavailable = "#feature-unavailable";
 const walletAction = /^(trade|stake|unstake|governance)$/i;
@@ -54,6 +54,8 @@ function loadClerk() {
 function clerkFlowUrl(marker) {
   const url = new URL(location.pathname, location.origin);
   url.searchParams.set(marker, "1");
+  const workspaceSection = new URL(location.href).searchParams.get("section");
+  if (pagePath === "/profile" && ["company", "team"].includes(workspaceSection)) url.searchParams.set("section", workspaceSection);
   const agentId = new URL(location.href).searchParams.get("agent");
   if (location.pathname.replace(/\/$/, "") === "/ai-market" && /^[0-9a-f-]{36}$/.test(agentId || "")) {
     url.searchParams.set("agent", agentId);
@@ -243,7 +245,7 @@ async function startClerkSignUp(provider, dialog, message) {
     const clerk = await loadClerk();
     if (clerk.isSignedIn) {
       dialog.close();
-      showProfile(clerk);
+      location.assign("/profile");
       return;
     }
 
@@ -402,16 +404,18 @@ function showSignup() {
 }
 
 function finishSignIn(clerk) {
+  if (pagePath === "/profile") return;
   if (clerk.user && !clerk.user.unsafeMetadata?.oddjobsProfile?.username) showProfile(clerk, { onboarding: true });
   else showStatus("Signed in", "Your Oddjobs account is ready.");
 }
 
-function showProfile(clerk, { onboarding = false } = {}) {
+function showProfile(clerk, { onboarding = false, mount, onExit } = {}) {
   const user = clerk.user;
   if (!user || document.querySelector("#oddjobs-profile")) return;
 
   const profile = user.unsafeMetadata?.oddjobsProfile ?? {};
-  const dialog = document.createElement("dialog");
+  const dialog = document.createElement(mount ? "section" : "dialog");
+  if (mount) dialog.className = "oj-profile-inline";
   dialog.id = "oddjobs-profile";
   dialog.setAttribute("aria-labelledby", "oddjobs-profile-title");
   dialog.innerHTML = `
@@ -532,15 +536,22 @@ function showProfile(clerk, { onboarding = false } = {}) {
     updateAvatar();
   });
 
-  close.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
-  dialog.addEventListener("close", () => {
+  function cleanup() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     dialog.remove();
-  }, { once: true });
+  }
+  function finish() {
+    if (mount) {
+      cleanup();
+      onExit?.();
+    } else dialog.close();
+  }
+  close.hidden = Boolean(mount);
+  close.addEventListener("click", finish);
+  dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
+  dialog.addEventListener("close", cleanup, { once: true });
   secondary.addEventListener("click", () => {
-    dialog.close();
-    if (!onboarding) showProfileOverview(clerk);
+    finish();
   });
 
   form.addEventListener("submit", async (event) => {
@@ -582,9 +593,8 @@ function showProfile(clerk, { onboarding = false } = {}) {
         await user.update({ unsafeMetadata: { ...user.unsafeMetadata, ...unsafeMetadata } });
       }
       syncAccount(clerk);
-      dialog.close();
+      finish();
       if (onboarding) showStatus("Profile saved", "Your Oddjobs profile is ready.");
-      else showProfileOverview(clerk);
     } catch {
       message.textContent = "Could not save your profile. Try again.";
     } finally {
@@ -593,8 +603,13 @@ function showProfile(clerk, { onboarding = false } = {}) {
     }
   });
 
-  document.body.append(dialog);
-  dialog.showModal();
+  if (mount) {
+    mount.replaceChildren(dialog);
+    username.focus({ preventScroll: true });
+  } else {
+    document.body.append(dialog);
+    dialog.showModal();
+  }
 }
 
 function showStatus(title, message) {

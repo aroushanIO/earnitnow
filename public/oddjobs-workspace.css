@@ -1,0 +1,143 @@
+:root { color-scheme: light; }
+body.oj-workspace {
+  min-height: 100vh;
+  margin: 0;
+  background: #faf8fc;
+  color: #21182c;
+  font: 15px/1.5 Inter, system-ui, sans-serif;
+}
+.oj-workspace *, .oj-workspace *::before, .oj-workspace *::after { box-sizing: border-box; }
+.oj-workspace [hidden] { display: none !important; }
+.oj-workspace button, .oj-workspace textarea, .oj-workspace input { font-family: inherit; }
+.oj-workspace button { cursor: pointer; }
+.oj-workspace :focus-visible { outline: 2px solid #8758d8; outline-offset: 3px; }
+.oj-workspace-header {
+  display: flex;
+  min-height: 62px;
+  align-items: center;
+  gap: clamp(14px, 3vw, 28px);
+  justify-content: flex-start;
+  padding: 10px max(3vw, 14px);
+  border-bottom: 1px solid #ece5f0;
+  background: #fff;
+}
+.oj-workspace-header a { color: inherit; text-decoration: none; }
+.oj-workspace-brand { font-size: 19px; font-weight: 800; letter-spacing: -.045em; }
+.oj-workspace-header nav a { font-size: 13px; color: #5b496b; white-space: nowrap; }
+.oj-workspace-account { margin-left: auto; }
+.oj-workspace-action {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 8px 11px;
+  border: 1px solid #d7c7e2;
+  border-radius: 8px;
+  background: white;
+  color: #543477;
+  text-decoration: none;
+  font-size: .85rem;
+  font-weight: 680;
+}
+.oj-workspace-action:hover { background: #f4eaf9; }
+
+.oj-workspace-main { width: min(840px, calc(100% - 32px)); margin: 34px auto 65px; }
+.oj-workspace-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 112px;
+  padding: clamp(14px, 3vw, 23px);
+  border: 1px solid #e9dcef;
+  border-radius: 14px;
+  background: linear-gradient(115deg, #f2e9fb 0%, #f9f4fc 64%, #fff 100%);
+}
+.oj-workspace-avatar {
+  display: grid;
+  flex: none;
+  width: 61px;
+  height: 61px;
+  place-items: center;
+  overflow: hidden;
+  border: 3px solid #fff;
+  border-radius: 15px;
+  color: #553378;
+  background: #e5d4f5;
+  font-size: 1.18rem;
+  font-weight: 780;
+}
+.oj-workspace-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.oj-workspace-name { min-width: 0; }
+.oj-workspace-name h1 { margin: 0; font-size: clamp(1.42rem, 4vw, 2.05rem); line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.oj-workspace-name p { margin: 4px 0 0; color: #655174; font-size: .87rem; overflow-wrap: anywhere; }
+.oj-workspace-name p:empty { display: none; }
+
+.oj-workspace-sections { display: flex; flex-wrap: wrap; gap: 6px; margin: 17px 0 12px; }
+.oj-workspace-sections button {
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 8px 11px;
+  background: transparent;
+  color: #624c72;
+  font-size: .87rem;
+  font-weight: 660;
+}
+.oj-workspace-sections [aria-current] { background: #eee2fa; border-color: #dfc9f2; color: #422561; }
+.oj-workspace-panel {
+  padding: clamp(16px, 3.5vw, 25px);
+  border: 1px solid #e9e1ee;
+  border-radius: 13px;
+  background: #fff;
+}
+.oj-workspace-panel h2 { margin: 0; font-size: 1.25rem; line-height: 1.35; }
+.oj-workspace-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+.oj-workspace-details { margin-top: 14px; padding-top: 14px; border-top: 1px solid #eee7f1; }
+.oj-workspace-details h3 { margin: 0; font-size: 1rem; }
+.oj-workspace-details p { margin: 5px 0 0; color: #655174; overflow-wrap: anywhere; }
+.oj-workspace-details dl { display: grid; gap: 8px; }
+.oj-workspace-details dl div { display: grid; grid-template-columns: minmax(82px, .3fr) 1fr; gap: 7px; }
+.oj-workspace-details dt { font-weight: 680; }
+.oj-workspace-details dd { margin: 0; overflow-wrap: anywhere; }
+.oj-workspace-status { color: #655174; }
+.oj-workspace-status:empty { display: none; }
+.oj-workspace-description { color: #655174; margin: 4px 0 14px; }
+
+.oj-workspace .oj-profile-inline {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+}
+.oj-workspace #oddjobs-profile.oj-profile-inline h2 { margin: 0 0 13px; font-size: 1.25rem; }
+.oj-workspace .oddjobs-profile-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.oj-workspace .oddjobs-profile-photo, .oj-workspace .oddjobs-profile-names, .oj-workspace .oddjobs-profile-more { grid-column: 1 / -1; }
+.oj-workspace .oddjobs-profile-more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.oj-workspace .oddjobs-profile-more > :first-child, .oj-workspace .oddjobs-profile-more h3 { grid-column: 1 / -1; }
+.oj-workspace .oddjobs-profile-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.oj-workspace .oddjobs-profile-actions .oddjobs-signup-continue, .oj-workspace .oddjobs-company-form > .oddjobs-signup-continue { width: auto; min-width: 140px; }
+.oj-workspace .oddjobs-company-form > .oddjobs-signup-continue { display: block; margin-left: auto; }
+
+.oj-workspace-team { display: grid; gap: 12px; }
+.oj-workspace-team > label { display: grid; gap: 4px; max-width: 350px; font-weight: 680; }
+.oj-workspace-team > label input { width: 100%; padding: 8px 10px; border: 1px solid #e5dced; border-radius: 7px; background: #fcfafe; font-size: .93rem; }
+.oj-workspace-team fieldset { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.oj-workspace-team legend { padding: 0; margin-bottom: 6px; font-weight: 680; }
+.oj-workspace-agent { display: flex; align-items: center; gap: 9px; padding: 9px; border: 1px solid #ebe3ef; border-radius: 8px; cursor: pointer; }
+.oj-workspace-agent input { flex: none; accent-color: #724a9b; }
+.oj-workspace-agent strong, .oj-workspace-agent small { display: block; overflow-wrap: anywhere; }
+.oj-workspace-agent small, .oj-workspace-agent-state { color: #655174; font-size: .8rem; }
+.oj-workspace-agent-state { margin-left: auto; white-space: nowrap; }
+.oj-workspace-team > button { width: auto; min-width: 115px; justify-self: start; }
+@media (max-width: 520px) {
+  .oj-workspace-header { flex-wrap: wrap; }
+  .oj-workspace-main { margin-top: 20px; }
+  .oj-workspace .oddjobs-profile-fields, .oj-workspace .oddjobs-profile-more { grid-template-columns: 1fr; }
+}
+
+.oj-workspace :is(input, textarea)::placeholder { color: #786984; opacity: 1; }
