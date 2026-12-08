@@ -3,12 +3,18 @@ body.oj-workspace {
   min-height: 100vh;
   margin: 0;
   background: #faf8fc;
+  background-image:
+    linear-gradient(180deg, transparent 40%, #faf8fc 100%),
+    url("/images/oddjobs-profile-background.webp");
+  background-repeat: no-repeat;
+  background-position: center 62px, right 62px;
+  background-size: 100% clamp(340px, 46vw, 600px), auto clamp(340px, 46vw, 600px);
   color: #21182c;
   font: 15px/1.5 Inter, system-ui, sans-serif;
 }
 .oj-workspace *, .oj-workspace *::before, .oj-workspace *::after { box-sizing: border-box; }
 .oj-workspace [hidden] { display: none !important; }
-.oj-workspace button, .oj-workspace textarea, .oj-workspace input { font-family: inherit; }
+.oj-workspace :where(button, textarea, input) { font-family: inherit; }
 .oj-workspace button { cursor: pointer; }
 .oj-workspace :focus-visible { outline: 2px solid #8758d8; outline-offset: 3px; }
 .oj-workspace-header {
@@ -49,7 +55,7 @@ body.oj-workspace {
   padding: clamp(14px, 3vw, 23px);
   border: 1px solid #e9dcef;
   border-radius: 14px;
-  background: linear-gradient(115deg, #f2e9fb 0%, #f9f4fc 64%, #fff 100%);
+  background: linear-gradient(115deg, #f2e9fbf5 0%, #f9f4fce6 64%, #ffffffb8 100%);
 }
 .oj-workspace-avatar {
   display: grid;
