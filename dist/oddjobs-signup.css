@@ -7,7 +7,8 @@
   outline-offset: 2px;
 }
 
-#oddjobs-signup {
+#oddjobs-signup,
+#oddjobs-auth-form {
   position: fixed;
   inset: 0;
   width: min(390px, calc(100% - 24px));
@@ -23,9 +24,11 @@
   text-align: center;
 }
 
-#oddjobs-signup::backdrop { background: #170c2b73; backdrop-filter: blur(5px); }
+#oddjobs-signup::backdrop,
+#oddjobs-auth-form::backdrop { background: #170c2b73; backdrop-filter: blur(5px); }
 #oddjobs-signup h2 { margin: 4px 26px 15px; font-size: 23px; font-weight: 650; }
-#oddjobs-signup :focus-visible { outline: 2px solid #8758d8; outline-offset: 2px; }
+#oddjobs-signup :focus-visible,
+#oddjobs-auth-form :focus-visible { outline: 2px solid #8758d8; outline-offset: 2px; }
 
 .oddjobs-signup-close {
   position: absolute;
@@ -129,3 +132,19 @@
 
 .oddjobs-reel-message:empty { display: none; }
 .oddjobs-reel-message { margin-top: 8px; color: #624b70; font-size: 12px; }
+
+#oddjobs-auth-form { width: min(420px, calc(100% - 24px)); padding: 28px 14px 16px; }
+.oddjobs-auth-mount { display: flex; justify-content: center; }
+.oddjobs-auth-mount .cl-rootBox, .oddjobs-auth-mount .cl-cardBox { width: 100%; min-width: 0; }
+.oddjobs-auth-mount .cl-socialButtons,
+.oddjobs-auth-mount .cl-dividerRow,
+.oddjobs-auth-mount .cl-footerAction { display: none; }
+.oddjobs-auth-switch, .oddjobs-auth-back {
+  margin: 10px 6px 0;
+  padding: 4px 2px;
+  color: #5d3d78;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}

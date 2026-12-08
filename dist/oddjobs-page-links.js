@@ -3,15 +3,17 @@ const pagePath = location.pathname.replace(/\/$/, "") || "/";
 const unavailable = "#feature-unavailable";
 const walletAction = /^(trade|stake|unstake|governance)$/i;
 const providers = [
-  { name: "Google", logo: "google" },
-  { name: "X", logo: "x" },
+  { name: "Google", logo: "google", strategy: "oauth_google" },
+  { name: "X", logo: "x", strategy: "oauth_x" },
   { name: "MetaMask", logo: "metamask" },
   { name: "Email" },
-  { name: "GitHub", logo: "github" },
+  { name: "GitHub", logo: "github", strategy: "oauth_github" },
 ];
 const clerkDomain = "capital-vulture-8609.clerk.accounts.dev";
 const clerkAccount = "https://capital-vulture-8609.accounts.dev/user";
 const returnMarker = "oddjobs_sign_in";
+const callbackMarker = "oddjobs_sso_callback";
+const formMarker = "oddjobs_sign_up_details";
 let clerkReady;
 let accountState = "checking";
 let openingSignUp = false;
@@ -47,9 +49,9 @@ function loadClerk() {
   return clerkReady;
 }
 
-function clerkReturnUrl() {
+function clerkFlowUrl(marker) {
   const url = new URL(location.pathname, location.origin);
-  url.searchParams.set(returnMarker, "1");
+  url.searchParams.set(marker, "1");
   return url.href;
 }
 
@@ -77,26 +79,140 @@ function setAccountState(state) {
   document.querySelectorAll("[data-oddjobs-signup]").forEach(decorateSignup);
 }
 
-async function startClerkSignUp() {
+function showClerkForm(clerk, { step, signIn = false } = {}) {
+  const picker = document.querySelector("#oddjobs-signup");
+  picker?.close();
+  const dialog = document.createElement("dialog");
+  dialog.id = "oddjobs-auth-form";
+  dialog.setAttribute("aria-label", step ? "Finish signing in to Oddjobs" : "Use email for Oddjobs");
+  dialog.innerHTML = `
+    <form method="dialog"><button class="oddjobs-signup-close" aria-label="Close sign-up">×</button></form>
+    <div class="oddjobs-auth-mount"></div>
+    <button class="oddjobs-auth-switch" type="button"></button>
+    <button class="oddjobs-auth-back" type="button">Choose another method</button>
+  `;
+  const mount = dialog.querySelector(".oddjobs-auth-mount");
+  const switchButton = dialog.querySelector(".oddjobs-auth-switch");
+  let mode;
+  const redirectUrl = clerkFlowUrl(returnMarker);
+  const previousUrl = location.href;
+  if (step) {
+    const url = new URL(previousUrl);
+    url.hash = "/" + step;
+    history.replaceState(history.state, "", url);
+  }
+  const props = {
+    routing: step ? "hash" : "virtual",
+    forceRedirectUrl: redirectUrl,
+    signInForceRedirectUrl: redirectUrl,
+    signUpForceRedirectUrl: redirectUrl,
+  };
+
+  function unmount() {
+    if (mode === "sign-in") clerk.unmountSignIn(mount);
+    if (mode === "sign-up") clerk.unmountSignUp(mount);
+  }
+
+  function render(nextMode) {
+    unmount();
+    mode = nextMode;
+    if (mode === "sign-in") clerk.mountSignIn(mount, props);
+    else clerk.mountSignUp(mount, props);
+    switchButton.textContent = mode === "sign-in" ? "New to Oddjobs? Sign up" : "Already have an account? Sign in";
+  }
+
+  switchButton.hidden = Boolean(step);
+  switchButton.addEventListener("click", () => render(mode === "sign-in" ? "sign-up" : "sign-in"));
+  dialog.querySelector(".oddjobs-auth-back").addEventListener("click", () => {
+    dialog.close();
+    showSignup();
+  });
+  dialog.addEventListener("close", () => {
+    unmount();
+    dialog.remove();
+    if (step) history.replaceState(history.state, "", previousUrl);
+  }, { once: true });
+
+  document.body.append(dialog);
+  dialog.showModal();
+  try {
+    render(signIn ? "sign-in" : "sign-up");
+  } catch (error) {
+    dialog.close();
+    if (picker && !picker.open) picker.showModal();
+    throw error;
+  }
+}
+
+function waitForPopup(popup, dialog) {
+  return new Promise((resolve) => {
+    const timer = setInterval(() => {
+      if (!popup.closed && dialog.open) return;
+      clearInterval(timer);
+      resolve();
+    }, 300);
+  });
+}
+
+async function startClerkSignUp(provider, dialog, message) {
   if (openingSignUp) return;
   openingSignUp = true;
+  let popup;
   try {
+    if (provider.strategy) {
+      popup = window.open("", "_blank", "popup,width=540,height=690");
+      if (!popup) {
+        message.textContent = "Allow popups for Oddjobs, then try again.";
+        return;
+      }
+      message.textContent = "Finish signing in with " + provider.name + " in the popup.";
+    }
     const clerk = await loadClerk();
     if (clerk.isSignedIn) {
-      document.querySelector("#oddjobs-signup")?.close();
+      dialog.close();
       showStatus("Account", "You’re signed in.", clerkAccount);
       return;
     }
-    const redirectUrl = clerkReturnUrl();
-    await clerk.redirectToSignUp({
-      signInForceRedirectUrl: redirectUrl,
-      signUpForceRedirectUrl: redirectUrl,
-    });
+
+    const redirectUrl = clerkFlowUrl(returnMarker);
+    if (provider.strategy) {
+      await clerk.client.signIn.authenticateWithPopup({
+        strategy: provider.strategy,
+        popup,
+        redirectUrl: clerkFlowUrl(callbackMarker),
+        redirectUrlComplete: redirectUrl,
+      });
+      await waitForPopup(popup, dialog);
+    } else if (provider.name === "MetaMask") {
+      await clerk.authenticateWithMetamask({
+        redirectUrl,
+        signUpContinueUrl: clerkFlowUrl(formMarker),
+        customNavigate: async (to) => {
+          if (new URL(to, location.origin).searchParams.get(formMarker) === "1") {
+            showClerkForm(clerk, { step: "continue" });
+          } else if (clerk.isSignedIn) {
+            dialog.close();
+            showStatus("Signed in", "Your Oddjobs account is ready.");
+          } else {
+            location.assign(to);
+          }
+        },
+      });
+    } else {
+      showClerkForm(clerk);
+    }
+
+    if (dialog.open && clerk.isSignedIn) {
+      dialog.close();
+      showStatus("Signed in", "Your Oddjobs account is ready.");
+    }
+    message.textContent = "";
   } catch {
-    const message = document.querySelector("#oddjobs-signup .oddjobs-reel-message");
-    if (message) message.textContent = "Could not open Clerk. Try again.";
-    else showStatus("Sign-up unavailable", "Try opening Sign up again.");
+    message.textContent = provider.name === "MetaMask"
+      ? "Could not connect to MetaMask. Check your wallet and try again."
+      : "Could not finish with " + provider.name + ". Try again.";
   } finally {
+    if (popup && !popup.closed) popup.close();
     openingSignUp = false;
   }
 }
@@ -140,6 +256,7 @@ function showSignup() {
       <div class="oddjobs-provider-choices" role="group" aria-label="Choose one sign-up method"></div>
       <button class="oddjobs-signup-continue" type="button" disabled>Choose a method</button>
       <p class="oddjobs-reel-message" role="status"></p>
+      <div id="clerk-captcha"></div>
     `;
 
     const reel = dialog.querySelector(".oddjobs-reel-window");
@@ -204,7 +321,8 @@ function showSignup() {
     proceed.addEventListener("click", async () => {
       if (!selected || proceed.disabled) return;
       proceed.disabled = true;
-      await startClerkSignUp();
+      message.textContent = "";
+      await startClerkSignUp(selected, dialog, message);
       proceed.disabled = false;
     });
 
@@ -236,7 +354,39 @@ function showUnavailable() {
   showStatus("Coming soon", "This feature is unavailable in the Oddjobs preview.");
 }
 
-if (new URLSearchParams(location.search).get(returnMarker) === "1") {
+const clerkQuery = new URLSearchParams(location.search);
+if (clerkQuery.get(callbackMarker) === "1") {
+  const captcha = document.createElement("div");
+  captcha.id = "clerk-captcha";
+  document.body.append(captcha);
+  const continuation = (step) => clerkFlowUrl(formMarker) + "#/" + step;
+  const retryUrl = clerkFlowUrl(formMarker) + "#/retry";
+  loadClerk().then((clerk) => clerk.handleRedirectCallback({
+    reloadResource: "signIn",
+    signInUrl: retryUrl,
+    signUpUrl: retryUrl,
+    continueSignUpUrl: continuation("continue"),
+    verifyEmailAddressUrl: continuation("verify-email-address"),
+    verifyPhoneNumberUrl: continuation("verify-phone-number"),
+    firstFactorUrl: continuation("factor-one"),
+    secondFactorUrl: continuation("factor-two"),
+    resetPasswordUrl: continuation("reset-password"),
+    signInFallbackRedirectUrl: clerkFlowUrl(returnMarker),
+    signUpFallbackRedirectUrl: clerkFlowUrl(returnMarker),
+  })).catch(() => showStatus("Sign-in interrupted", "Open Sign up to try again."));
+} else if (clerkQuery.get(formMarker) === "1") {
+  loadClerk().then((clerk) => {
+    const url = new URL(location.href);
+    const step = url.hash.slice(2) || "continue";
+    const signIn = ["factor-one", "factor-two", "reset-password"].includes(step);
+    url.searchParams.delete(formMarker);
+    url.hash = "";
+    history.replaceState(history.state, "", url);
+    if (clerk.isSignedIn) return;
+    if (step === "retry") showSignup();
+    else showClerkForm(clerk, { step, signIn });
+  }).catch(() => showStatus("Sign-up unavailable", "Open Sign up to try again."));
+} else if (clerkQuery.get(returnMarker) === "1") {
   loadClerk().then((clerk) => {
     if (!clerk.isSignedIn) {
       showStatus("Sign-in incomplete", "Open Sign up to try again.");
@@ -259,6 +409,7 @@ function isTars(hostname) {
 }
 
 function rewriteLink(link) {
+  if (link.closest("#oddjobs-auth-form") || !link.hasAttribute("href")) return;
   const url = new URL(link.href);
   const path = url.pathname.replace(/\/$/, "") || "/";
   const isRelatedSocial = ["x.com", "discord.gg", "t.me"].includes(url.hostname) && url.pathname.toLowerCase().includes("tars");
@@ -304,7 +455,7 @@ new MutationObserver((records) => {
 }).observe(document.body, { childList: true, characterData: true, subtree: true, attributeFilter: ["href"] });
 
 document.addEventListener("click", (event) => {
-  if (!(event.target instanceof Element) || event.defaultPrevented) return;
+  if (!(event.target instanceof Element) || event.defaultPrevented || event.target.closest("#oddjobs-auth-form")) return;
   const control = event.target.closest(signupControl);
   if (control?.hasAttribute("data-oddjobs-signup") || /^connect wallet$/i.test(control?.textContent.trim() ?? "")) {
     if (control instanceof HTMLAnchorElement && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
