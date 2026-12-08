@@ -1,7 +1,53 @@
 const pages = new Set(["/", "/about", "/search", "/sona", "/research", "/staking", "/ai-market"]);
 const pagePath = location.pathname.replace(/\/$/, "") || "/";
 const unavailable = "#feature-unavailable";
-const walletAction = /^(connect wallet|trade|stake|unstake|governance)$/i;
+const walletAction = /^(trade|stake|unstake|governance)$/i;
+const hostedSignIn = location.hostname === "oddjobs-agents.abhishekroushan2194.chatgpt.site";
+const providers = ["Claude", "ChatGPT", "Google", "X", "MetaMask"];
+const signupControl = "a[href], button";
+
+function decorateSignup(control) {
+  if (!/^connect wallet$/i.test(control.textContent.trim())) return;
+  control.dataset.oddjobsSignup = "true";
+  control.setAttribute("aria-haspopup", "dialog");
+  const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    if (/connect wallet/i.test(text.data)) text.data = text.data.replace(/connect wallet/i, "Sign up");
+  }
+  control.querySelectorAll("img").forEach((image) => { image.alt = ""; });
+}
+
+function showSignup() {
+  let dialog = document.querySelector("#oddjobs-signup");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "oddjobs-signup";
+    dialog.setAttribute("aria-labelledby", "oddjobs-signup-title");
+    dialog.innerHTML = '<form method="dialog"><button class="oddjobs-signup-close" aria-label="Close sign-up options">×</button></form><h2 id="oddjobs-signup-title">Sign up for Oddjobs</h2><div class="oddjobs-signup-options"></div>';
+    const options = dialog.querySelector(".oddjobs-signup-options");
+    for (const provider of providers) {
+      const canSignIn = provider === "ChatGPT" && hostedSignIn;
+      const control = document.createElement(canSignIn ? "a" : "button");
+      control.className = "oddjobs-signup-option";
+      control.append("Sign up with " + provider);
+      if (canSignIn) {
+        const returnTo = location.pathname + location.search;
+        control.href = "/signin-with-chatgpt?" + new URLSearchParams({ return_to: returnTo });
+        control.target = "_top";
+      } else {
+        control.type = "button";
+        control.disabled = true;
+        const status = document.createElement("span");
+        status.className = "oddjobs-signup-status";
+        status.textContent = "Unavailable";
+        control.append(status);
+      }
+      options.append(control);
+    }
+    document.body.append(dialog);
+  }
+  if (!dialog.open) dialog.showModal();
+}
 
 function showUnavailable() {
   let dialog = document.querySelector("#oddjobs-status");
@@ -26,6 +72,7 @@ function isTars(hostname) {
 }
 
 function rewriteLink(link) {
+  if (link.closest("#oddjobs-signup")) return;
   const url = new URL(link.href);
   const path = url.pathname.replace(/\/$/, "") || "/";
   const isRelatedSocial = ["x.com", "discord.gg", "t.me"].includes(url.hostname) && url.pathname.toLowerCase().includes("tars");
@@ -37,19 +84,41 @@ function rewriteLink(link) {
 }
 
 document.querySelectorAll("a[href]").forEach(rewriteLink);
+document.querySelectorAll(signupControl).forEach(decorateSignup);
 new MutationObserver((records) => {
   for (const record of records) {
-    if (record.type === "attributes") rewriteLink(record.target);
+    if (record.type === "attributes") {
+      rewriteLink(record.target);
+      continue;
+    }
+    if (record.type === "characterData") {
+      const control = record.target.parentElement?.closest(signupControl);
+      if (control) decorateSignup(control);
+      continue;
+    }
+    if (record.target instanceof Element) {
+      const surroundingControl = record.target.closest(signupControl);
+      if (surroundingControl) decorateSignup(surroundingControl);
+    }
     for (const node of record.addedNodes) {
       if (!(node instanceof Element)) continue;
       if (node.matches("a[href]")) rewriteLink(node);
       node.querySelectorAll("a[href]").forEach(rewriteLink);
+      if (node.matches(signupControl)) decorateSignup(node);
+      node.querySelectorAll(signupControl).forEach(decorateSignup);
     }
   }
-}).observe(document.body, { childList: true, subtree: true, attributeFilter: ["href"] });
+}).observe(document.body, { childList: true, characterData: true, subtree: true, attributeFilter: ["href"] });
 
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || event.defaultPrevented) return;
+  if (event.target.closest("#oddjobs-signup")) return;
+  const control = event.target.closest(signupControl);
+  if (control?.hasAttribute("data-oddjobs-signup") || /^connect wallet$/i.test(control?.textContent.trim() ?? "")) {
+    stop(event);
+    showSignup();
+    return;
+  }
   const button = event.target.closest("button");
   const isSearchAction = pagePath === "/search" && button && !button.hasAttribute("aria-label") && button.closest("main");
   if (button && (walletAction.test(button.textContent.trim()) || isSearchAction)) {

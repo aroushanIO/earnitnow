@@ -1,0 +1,69 @@
+#oddjobs-signup {
+  width: min(430px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 25px;
+  overflow: auto;
+  color: #1c1725;
+  background: #fff;
+  border: 1px solid #e0d9ea;
+  border-radius: 14px;
+  box-shadow: 0 22px 75px #1f123e40;
+}
+
+#oddjobs-signup::backdrop { background: #170c2b66; }
+
+#oddjobs-signup h2 {
+  margin: 0 35px 19px 0;
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.oddjobs-signup-close {
+  position: absolute;
+  inset: 16px 16px auto auto;
+  width: 34px;
+  height: 34px;
+  color: inherit;
+  background: #f5f1fa;
+  border: 1px solid #e0d9ea;
+  border-radius: 7px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.oddjobs-signup-options { display: grid; gap: 8px; }
+
+.oddjobs-signup-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 45px;
+  padding: 9px 12px;
+  color: #211438;
+  background: #f4eefb;
+  border: 1px solid #d9c9ef;
+  border-radius: 8px;
+  text-align: left;
+  font-weight: 600;
+}
+
+a.oddjobs-signup-option:hover { background: #e9def8; }
+
+.oddjobs-signup-option:disabled {
+  color: #635b70;
+  background: #f8f7fa;
+  border-color: #e8e2ef;
+  cursor: default;
+}
+
+.oddjobs-signup-status { font-size: 12px; font-weight: 500; }
+
+#oddjobs-signup :focus-visible,
+[data-oddjobs-signup]:focus-visible {
+  outline: 2px solid #633ab3;
+  outline-offset: 3px;
+}
