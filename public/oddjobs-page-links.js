@@ -14,6 +14,9 @@ const callbackMarker = "oddjobs_sso_callback";
 const formMarker = "oddjobs_sign_up_details";
 let clerkReady;
 let accountState = "checking";
+let accountCheck;
+let activeAccount;
+let accountIdentity;
 let openingSignUp = false;
 
 function loadClerkScript(path, publishableKey) {
@@ -66,10 +69,15 @@ function decorateSignup(control) {
   if (accountState === "checking") control.setAttribute("aria-busy", "true");
   else control.removeAttribute("aria-busy");
 
-  const label = accountState === "guest" ? "Sign up" : "Account";
+  const label = {
+    checking: "Checking…",
+    guest: "Sign up",
+    "signed-in": "Account",
+    unavailable: "Account",
+  }[accountState];
   const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-    const updated = text.data.replace(/^(\s*)(?:connect wallet|sign up|account)(\s*)$/i, "$1" + label + "$2");
+    const updated = text.data.replace(/^(\s*)(?:connect wallet|sign up|account|checking…)(\s*)$/i, "$1" + label + "$2");
     if (updated !== text.data) text.data = updated;
   }
   control.querySelectorAll('img[alt]:not([alt=""])').forEach((image) => { image.alt = ""; });
@@ -79,6 +87,35 @@ function setAccountState(state) {
   if (accountState === state) return;
   accountState = state;
   document.querySelectorAll("[data-oddjobs-signup]").forEach(decorateSignup);
+}
+
+function syncAccount(clerk) {
+  const identity = clerk?.isSignedIn && clerk.session?.id && clerk.user?.id
+    ? clerk.session.id + ":" + clerk.user.id
+    : null;
+  const state = identity ? "signed-in" : clerk ? "guest" : "unavailable";
+  const changed = accountIdentity !== identity || accountState !== state;
+  accountIdentity = identity;
+  setAccountState(state);
+  if (changed) document.dispatchEvent(new CustomEvent("oddjobs:account", { detail: clerk }));
+  return clerk;
+}
+
+function restoreAccount() {
+  if (!accountCheck) {
+    setAccountState("checking");
+    accountCheck = loadClerk().then((clerk) => {
+      if (activeAccount !== clerk) {
+        activeAccount = clerk;
+        clerk.addListener(() => syncAccount(clerk), { skipInitialEmit: true });
+      }
+      return syncAccount(clerk);
+    }).catch(() => {
+      accountCheck = undefined;
+      return syncAccount(null);
+    });
+  }
+  return accountCheck;
 }
 
 function showClerkForm(clerk, step, signIn = false) {
@@ -445,7 +482,7 @@ function showProfile(clerk, { onboarding = false } = {}) {
     try {
       await clerk.signOut(() => { dialog.close(); });
       if (!clerk.isSignedIn) {
-        setAccountState("guest");
+        syncAccount(clerk);
         if (dialog.open) dialog.close();
       }
     } catch {
@@ -587,11 +624,10 @@ function rewriteLink(link) {
 document.querySelectorAll("a[href]").forEach(rewriteLink);
 document.querySelectorAll(signupControl).forEach(decorateSignup);
 
-const accountReady = loadClerk().then((clerk) => {
-  const updateAccount = () => setAccountState(clerk.isSignedIn ? "signed-in" : "guest");
-  updateAccount();
-  clerk.addListener(updateAccount, { skipInitialEmit: true });
-}).catch(() => setAccountState("guest"));
+restoreAccount();
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) restoreAccount().then(syncAccount);
+});
 
 new MutationObserver((records) => {
   for (const record of records) {
@@ -624,9 +660,14 @@ document.addEventListener("click", (event) => {
   if (control?.hasAttribute("data-oddjobs-signup") || /^connect wallet$/i.test(control?.textContent.trim() ?? "")) {
     if (control instanceof HTMLAnchorElement && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     stop(event);
-    accountReady.then(async () => {
-      if (accountState === "signed-in") showProfile(await loadClerk());
-      else showSignup();
+    restoreAccount().then((clerk) => {
+      if (!clerk) {
+        showStatus("Account unavailable", "Click Account to try again.");
+      } else if (clerk.isSignedIn && clerk.user) {
+        showProfile(clerk);
+      } else {
+        showSignup();
+      }
     });
     return;
   }

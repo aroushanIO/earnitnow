@@ -29,7 +29,7 @@
   let agents = [];
   let localDrafts = [];
   let sharedAgents = [];
-  let accountId;
+  let savedSession;
   let accountRevision = 0;
   let accessDialog;
   let chatPanel;
@@ -1013,9 +1013,9 @@
   }).catch(() => {});
 
   async function refreshAccount(clerk) {
-    const id = clerk.session ? clerk.user?.id : undefined;
-    if (id === accountId) return;
-    accountId = id;
+    const session = clerk?.isSignedIn && clerk.user?.id ? clerk.session?.id : undefined;
+    if (session === savedSession) return;
+    savedSession = session;
     agents = [];
     sharedAgents = [];
     const revision = ++accountRevision;
@@ -1023,7 +1023,9 @@
     closeTest(false);
     dialog?.close();
     renderAgents();
-    if (!id) return;
+    const message = shelf?.querySelector(".oj-market-message");
+    if (message) message.textContent = session ? "Loading your agents…" : "";
+    if (!session) return;
     try {
       const result = await accountRequest();
       if (revision !== accountRevision) return;
@@ -1031,20 +1033,20 @@
       for (const agent of agents) current.set(agent.id, agent);
       agents = Array.from(current.values());
       sharedAgents = result.access;
+      if (message) message.textContent = "";
       renderAgents();
     } catch (error) {
       if (revision !== accountRevision) return;
-      const message = shelf?.querySelector(".oj-market-message");
       if (message) message.textContent = error.message;
     }
   }
 
-  loadClerk().then(async (clerk) => {
-    clerk.addListener(() => refreshAccount(clerk), { skipInitialEmit: true });
+  document.addEventListener("oddjobs:account", (event) => refreshAccount(event.detail));
+  restoreAccount().then(async (clerk) => {
     await refreshAccount(clerk);
     const agentId = new URL(location.href).searchParams.get("agent");
     if (/^[0-9a-f-]{36}$/.test(agentId || "")) showAgentAccess(agentId);
-  }).catch(() => {});
+  });
 
   document.addEventListener("input", (event) => {
     if (event.target !== marketSearch()) return;
