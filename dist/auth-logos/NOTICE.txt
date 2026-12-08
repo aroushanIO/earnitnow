@@ -1,5 +1,5 @@
 Provider marks identify their respective sign-in options.
-ChatGPT / OpenAI, Google, and X marks belong to their respective owners.
+ChatGPT / OpenAI, GitHub, Google, and X marks belong to their respective owners.
 
 MetaMask Fox artwork
 Copyright (c) 2018 MetaMask

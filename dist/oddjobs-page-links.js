@@ -2,14 +2,55 @@ const pages = new Set(["/", "/about", "/search", "/sona", "/research", "/staking
 const pagePath = location.pathname.replace(/\/$/, "") || "/";
 const unavailable = "#feature-unavailable";
 const walletAction = /^(trade|stake|unstake|governance)$/i;
-const hostedSignIn = location.hostname === "oddjobs-agents.abhishekroushan2194.chatgpt.site";
 const providers = [
-  { name: "ChatGPT", logo: "chatgpt", native: true },
   { name: "Google", logo: "google" },
   { name: "X", logo: "x" },
   { name: "MetaMask", logo: "metamask" },
-].filter((provider) => !provider.native || hostedSignIn);
+  { name: "Email" },
+  { name: "GitHub", logo: "github" },
+];
+const clerkDomain = "capital-vulture-8609.clerk.accounts.dev";
 const clerkSignUp = "https://capital-vulture-8609.accounts.dev/sign-up";
+const returnMarker = "oddjobs_sign_in";
+let clerkReady;
+
+function loadClerkScript(path, publishableKey) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://" + clerkDomain + path;
+    script.crossOrigin = "anonymous";
+    if (publishableKey) script.dataset.clerkPublishableKey = publishableKey;
+    script.onload = resolve;
+    script.onerror = () => {
+      script.remove();
+      reject(new Error("Clerk could not load"));
+    };
+    document.head.append(script);
+  });
+}
+
+function loadClerk() {
+  if (!clerkReady) {
+    clerkReady = (async () => {
+      const publishableKey = "pk_test_" + btoa(clerkDomain + "$");
+      if (!window.__internal_ClerkUICtor) await loadClerkScript("/npm/@clerk/ui@1/dist/ui.browser.js");
+      if (!window.Clerk) await loadClerkScript("/npm/@clerk/clerk-js@6/dist/clerk.browser.js", publishableKey);
+      await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
+      return window.Clerk;
+    })().catch((error) => {
+      clerkReady = null;
+      throw error;
+    });
+  }
+  return clerkReady;
+}
+
+function clerkReturnUrl() {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set(returnMarker, "1");
+  return url.href;
+}
+
 const signupControl = "a[href], button";
 
 function decorateSignup(control) {
@@ -37,6 +78,7 @@ function showSignup() {
         <p class="oddjobs-reel-status" aria-live="polite"></p>
       </div>
       <div class="oddjobs-provider-choices" role="group" aria-label="Choose a sign-in provider"></div>
+      <div class="oddjobs-protection"><span>Difficulty to break</span><strong>One provider required</strong></div>
       <button class="oddjobs-reel-submit" type="button" disabled>Submit</button>
       <a class="oddjobs-signup-continue" hidden></a>
     `;
@@ -55,9 +97,15 @@ function showSignup() {
       const tile = document.createElement("span");
       tile.className = "oddjobs-reel-symbol";
       if (provider) {
-        const logo = new Image(42, 42);
-        logo.alt = "";
-        logo.src = "/auth-logos/" + provider.logo + ".png";
+        const logo = provider.logo ? new Image(34, 34) : document.createElement("span");
+        if (provider.logo) {
+          logo.alt = "";
+          logo.src = "/auth-logos/" + provider.logo + ".png";
+        } else {
+          logo.className = "oddjobs-email-mark";
+          logo.setAttribute("aria-hidden", "true");
+          logo.textContent = "✉";
+        }
         const label = document.createElement("span");
         label.textContent = provider.name;
         tile.append(logo, label);
@@ -115,12 +163,13 @@ function showSignup() {
         button.setAttribute("aria-pressed", String(picks[active] === provider));
       }
       submit.hidden = settled;
-      submit.disabled = spinning || picks.includes(null);
+      submit.disabled = spinning || !picks.some(Boolean);
       submit.textContent = spinning ? "Spinning…" : "Submit";
       continueLink.hidden = !settled;
       if (spinning) status.textContent = "Spinning";
-      else if (settled) status.textContent = "Preview complete · One sign-in follows";
-      else status.textContent = active < 0 ? "Ready to spin" : "Choose slot " + (active + 1);
+      else if (settled) status.textContent = "Ready to sign in";
+      else if (active < 0) status.textContent = "Ready to spin";
+      else status.textContent = "Choose slot " + (active + 1) + (picks.some(Boolean) ? " · Optional" : "");
     }
 
     function spinSlot(button, index) {
@@ -141,28 +190,47 @@ function showSignup() {
     }
 
     submit.addEventListener("click", async () => {
-      if (state !== "choosing" || picks.includes(null)) return;
+      if (state !== "choosing" || !picks.some(Boolean)) return;
       state = "spinning";
       render();
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        await Promise.allSettled(slots.map(spinSlot));
+        await Promise.allSettled(slots.map((slot, index) => picks[index] && spinSlot(slot, index)));
       }
-      const selected = picks[0];
+      const selected = picks.find(Boolean);
       continueLink.textContent = "Continue with " + selected.name;
-      if (selected.native) {
-        continueLink.href = "/signin-with-chatgpt?" + new URLSearchParams({ return_to: location.pathname });
-        continueLink.target = "_top";
-        continueLink.removeAttribute("referrerpolicy");
-      } else {
-        const portal = new URL(clerkSignUp);
-        if (hostedSignIn) portal.searchParams.set("redirect_url", location.origin + location.pathname);
-        continueLink.href = portal.href;
-        continueLink.removeAttribute("target");
-        continueLink.referrerPolicy = "origin";
-      }
+      const portal = new URL(clerkSignUp);
+      portal.searchParams.set("redirect_url", clerkReturnUrl());
+      continueLink.href = portal.href;
+      continueLink.referrerPolicy = "origin";
       state = "settled";
       render();
       if (dialog.open) continueLink.focus();
+    });
+
+    continueLink.addEventListener("click", async (event) => {
+      event.preventDefault();
+      if (continueLink.getAttribute("aria-busy") === "true") return;
+      continueLink.setAttribute("aria-busy", "true");
+      const title = continueLink.textContent;
+      continueLink.textContent = "Opening sign-in…";
+      try {
+        const clerk = await loadClerk();
+        if (clerk.isSignedIn) {
+          dialog.close();
+          showStatus("Signed in", "Your Clerk session is active.");
+        } else {
+          const redirectUrl = clerkReturnUrl();
+          await clerk.redirectToSignUp({
+            signInForceRedirectUrl: redirectUrl,
+            signUpForceRedirectUrl: redirectUrl,
+          });
+        }
+      } catch {
+        status.textContent = "Clerk could not open. Try again.";
+      } finally {
+        continueLink.removeAttribute("aria-busy");
+        continueLink.textContent = title;
+      }
     });
 
     render();
@@ -171,17 +239,36 @@ function showSignup() {
   if (!dialog.open) dialog.showModal();
 }
 
-function showUnavailable() {
+function showStatus(title, message) {
   let dialog = document.querySelector("#oddjobs-status");
   if (!dialog) {
     dialog = document.createElement("dialog");
     dialog.id = "oddjobs-status";
     dialog.setAttribute("aria-labelledby", "oddjobs-status-title");
     dialog.style.cssText = "max-width: min(92vw, 25rem); border: 1px solid #ded5eb; border-radius: 12px; padding: 1.5rem; margin: auto; background: white;";
-    dialog.innerHTML = '<h2 id="oddjobs-status-title">Coming soon</h2><p style="margin: .5rem 0 1rem">This feature is unavailable in the Oddjobs preview.</p><form method="dialog"><button class="button-primary-xs">Close</button></form>';
+    dialog.innerHTML = '<h2 id="oddjobs-status-title"></h2><p style="margin: .5rem 0 1rem"></p><form method="dialog"><button class="button-primary-xs">Close</button></form>';
     document.body.append(dialog);
   }
+  dialog.querySelector("h2").textContent = title;
+  dialog.querySelector("p").textContent = message;
   if (!dialog.open) dialog.showModal();
+}
+
+function showUnavailable() {
+  showStatus("Coming soon", "This feature is unavailable in the Oddjobs preview.");
+}
+
+if (new URLSearchParams(location.search).get(returnMarker) === "1") {
+  loadClerk().then((clerk) => {
+    if (!clerk.isSignedIn) {
+      showStatus("Sign-in incomplete", "Open Sign up to try again.");
+      return;
+    }
+    const url = new URL(location.href);
+    url.searchParams.delete(returnMarker);
+    history.replaceState(history.state, "", url);
+    showStatus("Signed in", "Your Clerk session is active.");
+  }).catch(() => showStatus("Sign-in unavailable", "Open Sign up to try again."));
 }
 
 function stop(event) {
