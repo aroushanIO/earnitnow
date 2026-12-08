@@ -88,9 +88,9 @@
 .oj-agent-progress [aria-current] { border-color: #cbb3ef; background: #eee2ff; color: #3d2362; }
 .oj-agent-progress [data-state="complete"] { color: #4f3175; background: #f2eafa; }
 
-.oj-agent-form, .oj-agent-complete { padding: 18px 24px 22px; }
+.oj-agent-form { padding: 18px 24px 22px; }
 .oj-agent-step { display: grid; gap: 11px; }
-.oj-agent-step h3, .oj-agent-complete h3 { margin: 0; font-size: 1.08rem; font-weight: 730; }
+.oj-agent-step h3 { margin: 0; font-size: 1.08rem; font-weight: 730; }
 .oj-agent-form label, .oj-agent-mode legend { font-size: .875rem; font-weight: 650; }
 .oj-agent-form label { display: grid; gap: 4px; min-width: 0; }
 .oj-agent-form label small { color: var(--oj-agent-muted); font-size: .77rem; font-weight: 500; }
@@ -164,7 +164,7 @@
 .oj-agent-upload, .oj-agent-api { padding: 10px; border: 1px dashed #c5abd9; border-radius: 8px; background: #f9f3fd; }
 .oj-agent-upload input[type="file"] { padding: 0; border: 0; background: transparent; }
 .oj-agent-upload input::file-selector-button { margin-right: 6px; padding: 4px 7px; border: 0; border-radius: 5px; background: #ece1f5; color: #4e326c; cursor: pointer; }
-.oj-agent-hint, .oj-agent-complete p { color: var(--oj-agent-muted); font-size: .83rem; line-height: 1.45; }
+.oj-agent-hint { color: var(--oj-agent-muted); font-size: .83rem; line-height: 1.45; }
 .oj-agent-files a, .oj-agent-api a { justify-self: start; color: #593389; font-size: .85rem; font-weight: 650; text-decoration: underline; }
 .oj-agent-secret { margin: 0; font-size: .87rem; font-weight: 650; overflow-wrap: anywhere; }
 .oj-agent-file-list { display: grid; gap: 4px; padding: 0; margin: 0; list-style: none; }
@@ -177,11 +177,59 @@
 .oj-agent-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 13px; }
 .oj-agent-actions button { min-height: 38px; padding: 6px 12px; border: 1px solid #59357f; border-radius: 8px; background: #59357f; color: #fff; font-size: .88rem; font-weight: 650; cursor: pointer; }
 .oj-agent-actions button:disabled { opacity: .64; cursor: wait; }
-.oj-agent-actions .oj-agent-back, .oj-agent-actions .oj-agent-edit { border-color: #e5d8f0; background: #f5eff9; color: #4f3470; }
-.oj-agent-complete p { margin: 7px 0; }
-.oj-agent-complete .oj-agent-summary { color: #4b2d68; font-weight: 650; overflow-wrap: anywhere; }
+.oj-agent-actions .oj-agent-back { border-color: #e5d8f0; background: #f5eff9; color: #4f3470; }
 
 @media (max-width: 420px) {
-  .oj-agent-top, .oj-agent-form, .oj-agent-complete { padding-inline: 15px; }
+  .oj-agent-top, .oj-agent-form { padding-inline: 15px; }
   .oj-agent-progress { padding-inline: 15px; }
 }
+
+[data-oj-market-original-results] { display: none !important; }
+
+#oj-market-agents {
+  width: 100%;
+  max-width: 1024px;
+  margin: 19px auto 0;
+  color: #241636;
+  text-align: left;
+}
+#oj-market-agents [hidden] { display: none !important; }
+#oj-market-agents :focus-visible { outline: 2px solid #8050ca; outline-offset: 2px; }
+.oj-market-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.oj-market-heading h2 { margin: 0; font-size: 1.25rem; font-weight: 750; letter-spacing: -.025em; }
+.oj-market-heading p { margin: 2px 0 0; font-size: .8rem; color: #675875; }
+.oj-market-import, .oj-market-card-footer button {
+  min-height: 33px;
+  padding: 5px 10px;
+  border: 1px solid #e2d6ee;
+  border-radius: 8px;
+  background: #faf6fe;
+  color: #563583;
+  font-size: .82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.oj-market-import:hover, .oj-market-card-footer button:hover { background: #efe3fa; }
+.oj-market-import:disabled { opacity: .65; cursor: wait; }
+.oj-market-message { margin: 0 0 8px; color: #614482; font-size: .85rem; }
+.oj-market-message:empty { display: none; }
+.oj-market-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr)); gap: 11px; }
+.oj-market-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 14px;
+  border: 1px solid #e6dced;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px #3f205309;
+}
+.oj-market-card-header, .oj-market-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.oj-market-card-header .oj-agent-symbol { height: 27px; padding: 0 7px; border-radius: 6px; background: #f2e9fa; }
+.oj-market-card-header .oj-agent-model-icon { width: 16px; height: 16px; font-size: 1rem; }
+.oj-market-card-status { color: #685772; font-size: .76rem; font-weight: 600; }
+.oj-market-card h3 { margin: 10px 0 1px; font-size: 1.05rem; font-weight: 730; overflow-wrap: anywhere; }
+.oj-market-role { margin: 0; color: #563583; font-size: .83rem; font-weight: 630; overflow-wrap: anywhere; }
+.oj-market-goal { margin: 7px 0 12px; color: #5e5268; font-size: .87rem; line-height: 1.45; overflow-wrap: anywhere; }
+.oj-market-card-footer { margin-top: auto; padding-top: 9px; border-top: 1px solid #eee6f3; color: #655672; font-size: .79rem; }
+.oj-market-empty { margin: 0; padding: 24px 12px; border: 1px dashed #dfd2eb; border-radius: 11px; color: #685875; text-align: center; }
