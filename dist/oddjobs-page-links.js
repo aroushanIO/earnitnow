@@ -6,11 +6,9 @@ const providers = [
   { name: "Google", logo: "google", strategy: "oauth_google" },
   { name: "X", logo: "x", strategy: "oauth_x" },
   { name: "MetaMask", logo: "metamask" },
-  { name: "Email" },
   { name: "GitHub", logo: "github", strategy: "oauth_github" },
 ];
 const clerkDomain = "capital-vulture-8609.clerk.accounts.dev";
-const clerkAccount = "https://capital-vulture-8609.accounts.dev/user";
 const returnMarker = "oddjobs_sign_in";
 const callbackMarker = "oddjobs_sso_callback";
 const formMarker = "oddjobs_sign_up_details";
@@ -79,23 +77,19 @@ function setAccountState(state) {
   document.querySelectorAll("[data-oddjobs-signup]").forEach(decorateSignup);
 }
 
-function showClerkForm(clerk, { step, signIn = false } = {}) {
+function showClerkForm(clerk, step, signIn = false) {
   const dialog = showSignup();
   const picker = dialog.querySelector(".oddjobs-auth-picker");
   const panel = dialog.querySelector(".oddjobs-auth-panel");
   const mount = panel.querySelector(".oddjobs-auth-mount");
-  const switchButton = panel.querySelector(".oddjobs-auth-switch");
   const backButton = panel.querySelector(".oddjobs-auth-back");
-  let mode;
   const redirectUrl = clerkFlowUrl(returnMarker);
   const previousUrl = location.href;
-  if (step) {
-    const url = new URL(previousUrl);
-    url.hash = "/" + step;
-    history.replaceState(history.state, "", url);
-  }
+  const url = new URL(previousUrl);
+  url.hash = "/" + step;
+  history.replaceState(history.state, "", url);
   const props = {
-    routing: step ? "hash" : "virtual",
+    routing: "hash",
     forceRedirectUrl: redirectUrl,
     signInForceRedirectUrl: redirectUrl,
     signUpForceRedirectUrl: redirectUrl,
@@ -104,32 +98,16 @@ function showClerkForm(clerk, { step, signIn = false } = {}) {
     },
   };
 
-  function unmount() {
-    if (mode === "sign-in") clerk.unmountSignIn(mount);
-    if (mode === "sign-up") clerk.unmountSignUp(mount);
-    mode = undefined;
-  }
-
-  function render(nextMode) {
-    unmount();
-    mode = nextMode;
-    if (mode === "sign-in") clerk.mountSignIn(mount, props);
-    else clerk.mountSignUp(mount, props);
-    switchButton.textContent = mode === "sign-in" ? "New to Oddjobs? Sign up" : "Already have an account? Sign in";
-  }
-
   function reset() {
-    unmount();
+    if (signIn) clerk.unmountSignIn(mount);
+    else clerk.unmountSignUp(mount);
     panel.hidden = true;
     picker.hidden = false;
-    switchButton.onclick = null;
     backButton.onclick = null;
     dialog.removeEventListener("close", reset);
-    if (step) history.replaceState(history.state, "", previousUrl);
+    history.replaceState(history.state, "", previousUrl);
   }
 
-  switchButton.hidden = Boolean(step);
-  switchButton.onclick = () => render(mode === "sign-in" ? "sign-up" : "sign-in");
   backButton.onclick = () => {
     reset();
     const selected = picker.querySelector(".oddjobs-provider-choice[aria-pressed=true]");
@@ -139,7 +117,8 @@ function showClerkForm(clerk, { step, signIn = false } = {}) {
   picker.hidden = true;
   panel.hidden = false;
   try {
-    render(signIn ? "sign-in" : "sign-up");
+    if (signIn) clerk.mountSignIn(mount, props);
+    else clerk.mountSignUp(mount, props);
     backButton.focus();
   } catch (error) {
     reset();
@@ -173,7 +152,7 @@ async function startClerkSignUp(provider, dialog, message) {
     const clerk = await loadClerk();
     if (clerk.isSignedIn) {
       dialog.close();
-      showStatus("Account", "You’re signed in.", clerkAccount);
+      showStatus("Account", "You’re signed in.", { signOut: true });
       return;
     }
 
@@ -186,13 +165,13 @@ async function startClerkSignUp(provider, dialog, message) {
         redirectUrlComplete: redirectUrl,
       });
       await waitForPopup(popup, dialog);
-    } else if (provider.name === "MetaMask") {
+    } else {
       await clerk.authenticateWithMetamask({
         redirectUrl,
         signUpContinueUrl: clerkFlowUrl(formMarker),
         customNavigate: async (to) => {
           if (new URL(to, location.origin).searchParams.get(formMarker) === "1") {
-            showClerkForm(clerk, { step: "continue" });
+            showClerkForm(clerk, "continue");
           } else if (clerk.isSignedIn) {
             dialog.close();
             showStatus("Signed in", "Your Oddjobs account is ready.");
@@ -201,8 +180,6 @@ async function startClerkSignUp(provider, dialog, message) {
           }
         },
       });
-    } else {
-      showClerkForm(clerk);
     }
 
     if (dialog.open && clerk.isSignedIn) {
@@ -228,18 +205,10 @@ function reelSymbol(provider) {
     return symbol;
   }
 
-  if (provider.logo) {
-    const image = new Image(32, 32);
-    image.alt = "";
-    image.src = "/auth-logos/" + provider.logo + ".png";
-    symbol.append(image);
-  } else {
-    const envelope = document.createElement("span");
-    envelope.className = "oddjobs-email-mark";
-    envelope.setAttribute("aria-hidden", "true");
-    envelope.textContent = "✉";
-    symbol.append(envelope);
-  }
+  const image = new Image(32, 32);
+  image.alt = "";
+  image.src = "/auth-logos/" + provider.logo + ".png";
+  symbol.append(image);
   const label = document.createElement("span");
   label.textContent = provider.name;
   symbol.append(label);
@@ -262,7 +231,6 @@ function showSignup() {
       </div>
       <div class="oddjobs-auth-panel" hidden>
         <div class="oddjobs-auth-mount"></div>
-        <button class="oddjobs-auth-switch" type="button"></button>
         <button class="oddjobs-auth-back" type="button">Choose another method</button>
       </div>
       <p class="oddjobs-reel-message" role="status"></p>
@@ -342,22 +310,35 @@ function showSignup() {
   return dialog;
 }
 
-function showStatus(title, message, accountUrl) {
+function showStatus(title, message, { signOut = false } = {}) {
   let dialog = document.querySelector("#oddjobs-status");
   if (!dialog) {
     dialog = document.createElement("dialog");
     dialog.id = "oddjobs-status";
     dialog.setAttribute("aria-labelledby", "oddjobs-status-title");
     dialog.style.cssText = "max-width: min(92vw, 25rem); border: 1px solid #ded5eb; border-radius: 12px; padding: 1.5rem; margin: auto; background: white;";
-    dialog.innerHTML = '<h2 id="oddjobs-status-title"></h2><p style="margin: .5rem 0 1rem"></p><a class="button-primary-xs oddjobs-manage-account" hidden>Manage account</a><form method="dialog"><button class="button-primary-xs">Close</button></form>';
+    dialog.innerHTML = '<h2 id="oddjobs-status-title"></h2><p style="margin: .5rem 0 1rem"></p><button class="button-primary-xs oddjobs-sign-out" type="button" hidden>Sign out</button><form method="dialog"><button class="button-primary-xs">Close</button></form>';
+    const signOutButton = dialog.querySelector(".oddjobs-sign-out");
+    signOutButton.addEventListener("click", async () => {
+      signOutButton.disabled = true;
+      try {
+        const clerk = await loadClerk();
+        await clerk.signOut(() => { dialog.close(); });
+        if (!clerk.isSignedIn) {
+          setAccountState("guest");
+          if (dialog.open) dialog.close();
+        }
+      } catch {
+        dialog.querySelector("p").textContent = "Could not sign out. Try again.";
+      } finally {
+        signOutButton.disabled = false;
+      }
+    });
     document.body.append(dialog);
   }
   dialog.querySelector("h2").textContent = title;
   dialog.querySelector("p").textContent = message;
-  const accountLink = dialog.querySelector(".oddjobs-manage-account");
-  accountLink.hidden = !accountUrl;
-  if (accountUrl) accountLink.href = accountUrl;
-  else accountLink.removeAttribute("href");
+  dialog.querySelector(".oddjobs-sign-out").hidden = !signOut;
   if (!dialog.open) dialog.showModal();
 }
 
@@ -399,7 +380,7 @@ if (clerkQuery.get(callbackMarker) === "1") {
     history.replaceState(history.state, "", url);
     if (clerk.isSignedIn) return;
     if (flow === "retry") showSignup();
-    else showClerkForm(clerk, { step, signIn });
+    else showClerkForm(clerk, step, signIn);
   }).catch(() => showStatus("Sign-up unavailable", "Open Sign up to try again."));
 } else if (clerkQuery.get(returnMarker) === "1") {
   loadClerk().then((clerk) => {
@@ -476,7 +457,7 @@ document.addEventListener("click", (event) => {
     if (control instanceof HTMLAnchorElement && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     stop(event);
     accountReady.then(() => {
-      if (accountState === "signed-in") showStatus("Account", "You’re signed in.", clerkAccount);
+      if (accountState === "signed-in") showStatus("Account", "You’re signed in.", { signOut: true });
       else showSignup();
     });
     return;

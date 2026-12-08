@@ -1,4 +1,4 @@
-#oddjobs-status .oddjobs-manage-account:not([hidden]) { margin-bottom: 10px; }
+#oddjobs-status .oddjobs-sign-out:not([hidden]) { margin-bottom: 10px; }
 #oddjobs-status [hidden] { display: none; }
 
 #oddjobs-status :focus-visible,
@@ -82,12 +82,11 @@
 }
 
 .oddjobs-reel-symbol img { display: block; object-fit: contain; }
-.oddjobs-email-mark { color: #5d3d78; font-size: 25px; }
 
 .oddjobs-provider-choices {
   --oddjobs-reel-height: 45px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
   margin: 12px 0;
 }
@@ -106,7 +105,6 @@
 .oddjobs-provider-choice[aria-pressed="true"] { background: #ece2f4; border-color: #b197cd; }
 .oddjobs-provider-choice .oddjobs-reel-symbol { font-size: clamp(9px, 2.5vw, 11px); }
 .oddjobs-provider-choice img { width: 18px; height: 18px; }
-.oddjobs-provider-choice .oddjobs-email-mark { font-size: 17px; }
 
 .oddjobs-signup-continue {
   width: 100%;
@@ -137,8 +135,8 @@
 .oddjobs-auth-mount .cl-card { padding: 16px; }
 .oddjobs-auth-mount .cl-socialButtons,
 .oddjobs-auth-mount .cl-dividerRow,
-.oddjobs-auth-mount .cl-footerAction { display: none; }
-.oddjobs-auth-switch, .oddjobs-auth-back {
+.oddjobs-auth-mount .cl-footerAction { display: none !important; }
+.oddjobs-auth-back {
   margin: 10px 6px 0;
   padding: 4px 2px;
   color: #5d3d78;
