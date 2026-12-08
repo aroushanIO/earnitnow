@@ -17,6 +17,7 @@ let accountState = "checking";
 let accountCheck;
 let activeAccount;
 let accountIdentity;
+let accountBadge;
 let openingSignUp = false;
 
 function loadClerkScript(path, publishableKey) {
@@ -62,6 +63,45 @@ function clerkFlowUrl(marker) {
 
 const signupControl = "a[href], button";
 
+function accountBadgeFor(user) {
+  const profile = user.unsafeMetadata?.oddjobsProfile;
+  const names = [profile?.firstName || user.firstName, profile?.lastName || user.lastName]
+    .filter((name) => typeof name === "string" && name.trim()).map((name) => name.trim());
+  const label = [profile?.username, user.username, names.join(" "), user.fullName]
+    .find((name) => typeof name === "string" && name.trim())?.trim() || "Account";
+  const initials = names.length
+    ? names.map((name) => Array.from(name)[0]).join("")
+    : Array.from(label).slice(0, 2).join("");
+  return { label, initials: initials.toUpperCase() };
+}
+
+function decorateAccountBadge(control) {
+  let summary = control.querySelector(":scope > .oddjobs-account-summary");
+  if (accountState !== "signed-in" || !accountBadge) {
+    if (summary || control.hasAttribute("data-oddjobs-signed-in")) {
+      summary?.remove();
+      control.removeAttribute("aria-label");
+      delete control.dataset.oddjobsSignedIn;
+    }
+    return;
+  }
+
+  if (!summary) {
+    summary = document.createElement("span");
+    summary.className = "oddjobs-account-summary";
+    summary.setAttribute("aria-hidden", "true");
+    summary.innerHTML = '<span class="oddjobs-account-initials"></span><span class="oddjobs-account-name"></span><span class="oddjobs-account-chevron"></span>';
+    control.append(summary);
+  }
+  const initials = summary.querySelector(".oddjobs-account-initials");
+  const name = summary.querySelector(".oddjobs-account-name");
+  if (initials.textContent !== accountBadge.initials) initials.textContent = accountBadge.initials;
+  if (name.textContent !== accountBadge.label) name.textContent = accountBadge.label;
+  summary.title = accountBadge.label;
+  control.dataset.oddjobsSignedIn = "";
+  control.setAttribute("aria-label", accountBadge.label === "Account" ? "Account" : "Account for " + accountBadge.label);
+}
+
 function decorateSignup(control) {
   if (!control.hasAttribute("data-oddjobs-signup") && !/^connect wallet$/i.test(control.textContent.trim())) return;
   control.dataset.oddjobsSignup = "true";
@@ -77,14 +117,16 @@ function decorateSignup(control) {
   }[accountState];
   const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    if (text.parentElement?.closest(".oddjobs-account-summary")) continue;
     const updated = text.data.replace(/^(\s*)(?:connect wallet|sign up|account|checking…)(\s*)$/i, "$1" + label + "$2");
     if (updated !== text.data) text.data = updated;
   }
   control.querySelectorAll('img[alt]:not([alt=""])').forEach((image) => { image.alt = ""; });
+  decorateAccountBadge(control);
 }
 
-function setAccountState(state) {
-  if (accountState === state) return;
+function setAccountState(state, refreshBadge = false) {
+  if (accountState === state && !refreshBadge) return;
   accountState = state;
   document.querySelectorAll("[data-oddjobs-signup]").forEach(decorateSignup);
 }
@@ -96,7 +138,10 @@ function syncAccount(clerk) {
   const state = identity ? "signed-in" : clerk ? "guest" : "unavailable";
   const changed = accountIdentity !== identity || accountState !== state;
   accountIdentity = identity;
-  setAccountState(state);
+  const badge = identity ? accountBadgeFor(clerk.user) : undefined;
+  const refreshBadge = badge?.label !== accountBadge?.label || badge?.initials !== accountBadge?.initials;
+  accountBadge = badge;
+  setAccountState(state, refreshBadge);
   if (changed) document.dispatchEvent(new CustomEvent("oddjobs:account", { detail: clerk }));
   return clerk;
 }
@@ -518,6 +563,7 @@ function showProfile(clerk, { onboarding = false } = {}) {
       } else {
         await user.update({ unsafeMetadata: { ...user.unsafeMetadata, ...unsafeMetadata } });
       }
+      syncAccount(clerk);
       dialog.close();
       showStatus("Profile saved", "Your Oddjobs profile is ready.");
     } catch {
