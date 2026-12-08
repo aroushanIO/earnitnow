@@ -80,19 +80,12 @@ function setAccountState(state) {
 }
 
 function showClerkForm(clerk, { step, signIn = false } = {}) {
-  const picker = document.querySelector("#oddjobs-signup");
-  picker?.close();
-  const dialog = document.createElement("dialog");
-  dialog.id = "oddjobs-auth-form";
-  dialog.setAttribute("aria-label", step ? "Finish signing in to Oddjobs" : "Use email for Oddjobs");
-  dialog.innerHTML = `
-    <form method="dialog"><button class="oddjobs-signup-close" aria-label="Close sign-up">×</button></form>
-    <div class="oddjobs-auth-mount"></div>
-    <button class="oddjobs-auth-switch" type="button"></button>
-    <button class="oddjobs-auth-back" type="button">Choose another method</button>
-  `;
-  const mount = dialog.querySelector(".oddjobs-auth-mount");
-  const switchButton = dialog.querySelector(".oddjobs-auth-switch");
+  const dialog = showSignup();
+  const picker = dialog.querySelector(".oddjobs-auth-picker");
+  const panel = dialog.querySelector(".oddjobs-auth-panel");
+  const mount = panel.querySelector(".oddjobs-auth-mount");
+  const switchButton = panel.querySelector(".oddjobs-auth-switch");
+  const backButton = panel.querySelector(".oddjobs-auth-back");
   let mode;
   const redirectUrl = clerkFlowUrl(returnMarker);
   const previousUrl = location.href;
@@ -106,11 +99,15 @@ function showClerkForm(clerk, { step, signIn = false } = {}) {
     forceRedirectUrl: redirectUrl,
     signInForceRedirectUrl: redirectUrl,
     signUpForceRedirectUrl: redirectUrl,
+    appearance: {
+      variables: { colorPrimary: "#3a2452", fontFamily: "inherit" },
+    },
   };
 
   function unmount() {
     if (mode === "sign-in") clerk.unmountSignIn(mount);
     if (mode === "sign-up") clerk.unmountSignUp(mount);
+    mode = undefined;
   }
 
   function render(nextMode) {
@@ -121,25 +118,31 @@ function showClerkForm(clerk, { step, signIn = false } = {}) {
     switchButton.textContent = mode === "sign-in" ? "New to Oddjobs? Sign up" : "Already have an account? Sign in";
   }
 
-  switchButton.hidden = Boolean(step);
-  switchButton.addEventListener("click", () => render(mode === "sign-in" ? "sign-up" : "sign-in"));
-  dialog.querySelector(".oddjobs-auth-back").addEventListener("click", () => {
-    dialog.close();
-    showSignup();
-  });
-  dialog.addEventListener("close", () => {
+  function reset() {
     unmount();
-    dialog.remove();
+    panel.hidden = true;
+    picker.hidden = false;
+    switchButton.onclick = null;
+    backButton.onclick = null;
+    dialog.removeEventListener("close", reset);
     if (step) history.replaceState(history.state, "", previousUrl);
-  }, { once: true });
+  }
 
-  document.body.append(dialog);
-  dialog.showModal();
+  switchButton.hidden = Boolean(step);
+  switchButton.onclick = () => render(mode === "sign-in" ? "sign-up" : "sign-in");
+  backButton.onclick = () => {
+    reset();
+    const selected = picker.querySelector(".oddjobs-provider-choice[aria-pressed=true]");
+    (selected || picker.querySelector(".oddjobs-provider-choice")).focus();
+  };
+  dialog.addEventListener("close", reset, { once: true });
+  picker.hidden = true;
+  panel.hidden = false;
   try {
     render(signIn ? "sign-in" : "sign-up");
+    backButton.focus();
   } catch (error) {
-    dialog.close();
-    if (picker && !picker.open) picker.showModal();
+    reset();
     throw error;
   }
 }
@@ -252,9 +255,16 @@ function showSignup() {
     dialog.innerHTML = `
       <form method="dialog"><button class="oddjobs-signup-close" aria-label="Close sign-up">×</button></form>
       <h2 id="oddjobs-signup-title">Sign up for Oddjobs</h2>
-      <div class="oddjobs-reel-cabinet"><div class="oddjobs-reel-window" aria-hidden="true"></div></div>
-      <div class="oddjobs-provider-choices" role="group" aria-label="Choose one sign-up method"></div>
-      <button class="oddjobs-signup-continue" type="button" disabled>Choose a method</button>
+      <div class="oddjobs-auth-picker">
+        <div class="oddjobs-reel-cabinet"><div class="oddjobs-reel-window" aria-hidden="true"></div></div>
+        <div class="oddjobs-provider-choices" role="group" aria-label="Choose one sign-up method"></div>
+        <button class="oddjobs-signup-continue" type="button" disabled>Choose a method</button>
+      </div>
+      <div class="oddjobs-auth-panel" hidden>
+        <div class="oddjobs-auth-mount"></div>
+        <button class="oddjobs-auth-switch" type="button"></button>
+        <button class="oddjobs-auth-back" type="button">Choose another method</button>
+      </div>
       <p class="oddjobs-reel-message" role="status"></p>
       <div id="clerk-captcha"></div>
     `;
@@ -329,6 +339,7 @@ function showSignup() {
     document.body.append(dialog);
   }
   if (!dialog.open) dialog.showModal();
+  return dialog;
 }
 
 function showStatus(title, message, accountUrl) {
@@ -371,19 +382,23 @@ if (clerkQuery.get(callbackMarker) === "1") {
     firstFactorUrl: continuation("factor-one"),
     secondFactorUrl: continuation("factor-two"),
     resetPasswordUrl: continuation("reset-password"),
+    signInProtectCheckUrl: continuation("sign-in-protect"),
+    signUpProtectCheckUrl: continuation("protect-check"),
     signInFallbackRedirectUrl: clerkFlowUrl(returnMarker),
     signUpFallbackRedirectUrl: clerkFlowUrl(returnMarker),
   })).catch(() => showStatus("Sign-in interrupted", "Open Sign up to try again."));
 } else if (clerkQuery.get(formMarker) === "1") {
   loadClerk().then((clerk) => {
     const url = new URL(location.href);
-    const step = url.hash.slice(2) || "continue";
-    const signIn = ["factor-one", "factor-two", "reset-password"].includes(step);
+    const flow = url.hash.slice(2);
+    const signIn = ["factor-one", "factor-two", "reset-password", "sign-in-protect"].includes(flow);
+    const allowedSteps = ["continue", "verify-email-address", "verify-phone-number", "protect-check"];
+    const step = flow === "sign-in-protect" ? "protect-check" : signIn || allowedSteps.includes(flow) ? flow : "continue";
     url.searchParams.delete(formMarker);
     url.hash = "";
     history.replaceState(history.state, "", url);
     if (clerk.isSignedIn) return;
-    if (step === "retry") showSignup();
+    if (flow === "retry") showSignup();
     else showClerkForm(clerk, { step, signIn });
   }).catch(() => showStatus("Sign-up unavailable", "Open Sign up to try again."));
 } else if (clerkQuery.get(returnMarker) === "1") {
@@ -409,7 +424,7 @@ function isTars(hostname) {
 }
 
 function rewriteLink(link) {
-  if (link.closest("#oddjobs-auth-form") || !link.hasAttribute("href")) return;
+  if (link.closest(".oddjobs-auth-panel") || !link.hasAttribute("href")) return;
   const url = new URL(link.href);
   const path = url.pathname.replace(/\/$/, "") || "/";
   const isRelatedSocial = ["x.com", "discord.gg", "t.me"].includes(url.hostname) && url.pathname.toLowerCase().includes("tars");
@@ -455,7 +470,7 @@ new MutationObserver((records) => {
 }).observe(document.body, { childList: true, characterData: true, subtree: true, attributeFilter: ["href"] });
 
 document.addEventListener("click", (event) => {
-  if (!(event.target instanceof Element) || event.defaultPrevented || event.target.closest("#oddjobs-auth-form")) return;
+  if (!(event.target instanceof Element) || event.defaultPrevented || event.target.closest(".oddjobs-auth-panel")) return;
   const control = event.target.closest(signupControl);
   if (control?.hasAttribute("data-oddjobs-signup") || /^connect wallet$/i.test(control?.textContent.trim() ?? "")) {
     if (control instanceof HTMLAnchorElement && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
