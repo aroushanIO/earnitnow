@@ -1,0 +1,53 @@
+.header__logo-link,
+.oj-home-brand,
+footer a:has(img[src*="logo-full-color"]),
+footer a.kage-brand-link {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  width: max-content;
+  gap: 7px;
+  color: #1c142a;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.header__logo-link > *,
+.oj-home-brand > *,
+footer a:has(img[src*="logo-full-color"]) > *,
+footer a.kage-brand-link > * {
+  display: none !important;
+}
+.header__logo-link::before,
+.oj-home-brand::before,
+footer a:has(img[src*="logo-full-color"])::before,
+footer a.kage-brand-link::before {
+  content: "";
+  flex: none;
+  width: 41px;
+  height: 36px;
+  background: url("/images/kage-emblem.webp") center / 53px no-repeat;
+  filter: saturate(1.16) brightness(1.12);
+}
+.header__logo-link::after,
+.oj-home-brand::after,
+footer a:has(img[src*="logo-full-color"])::after,
+footer a.kage-brand-link::after {
+  content: "KAGE";
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 25px;
+  font-weight: 780;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+footer a:has(img[src*="logo-full-color"]),
+footer a.kage-brand-link {
+  color: #f9f3ff;
+}
+@media (max-width: 580px) {
+  .header__logo-link,
+  .oj-home-brand { gap: 5px; }
+  .header__logo-link::before,
+  .oj-home-brand::before { width: 34px; height: 32px; background-size: 44px; }
+  .header__logo-link::after,
+  .oj-home-brand::after { font-size: 22px; }
+}

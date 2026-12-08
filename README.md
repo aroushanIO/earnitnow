@@ -1,4 +1,4 @@
-# Oddjobs
+# KAGE
 
 The landing site, pages, and assets are in `public/`. For a static preview, run `python3 -m http.server 8000 --directory public`.
 
