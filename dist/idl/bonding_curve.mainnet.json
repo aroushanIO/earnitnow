@@ -1,0 +1,988 @@
+{
+  "address": "ExB22NEMncSLTdYQ88dHEHj1cuEnRsytL67mms17BDvN",
+  "metadata": {
+    "name": "bonding_curve",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Ai token with bonding curve"
+  },
+  "instructions": [
+    {
+      "name": "buy",
+      "discriminator": [102, 6, 61, 18, 1, 218, 235, 234],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "tai_mint"
+        },
+        {
+          "name": "token_mint"
+        },
+        {
+          "name": "pool_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "user_token_vault",
+          "writable": true
+        },
+        {
+          "name": "pool_token_vault",
+          "writable": true
+        },
+        {
+          "name": "user_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "fee_collector_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "token_authority"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "cp_swap_program"
+        },
+        {
+          "name": "amm_config",
+          "docs": ["Which config the pool belongs to."]
+        },
+        {
+          "name": "pool_state",
+          "writable": true
+        },
+        {
+          "name": "token_0_vault",
+          "writable": true
+        },
+        {
+          "name": "token_1_vault",
+          "writable": true
+        },
+        {
+          "name": "config_account"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount_tai",
+          "type": "u64"
+        },
+        {
+          "name": "min_tokens_out",
+          "type": "u64"
+        },
+        {
+          "name": "initial_tai_balance",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "buy_sol_legacy",
+      "discriminator": [125, 117, 182, 208, 245, 148, 170, 241],
+      "accounts": [
+        {
+          "name": "amm_program"
+        },
+        {
+          "name": "amm",
+          "writable": true
+        },
+        {
+          "name": "amm_authority"
+        },
+        {
+          "name": "amm_open_orders",
+          "writable": true
+        },
+        {
+          "name": "amm_coin_vault",
+          "writable": true
+        },
+        {
+          "name": "amm_pc_vault",
+          "writable": true
+        },
+        {
+          "name": "market_program"
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "market_bids",
+          "writable": true
+        },
+        {
+          "name": "market_asks",
+          "writable": true
+        },
+        {
+          "name": "market_event_queue",
+          "writable": true
+        },
+        {
+          "name": "market_coin_vault",
+          "writable": true
+        },
+        {
+          "name": "market_pc_vault",
+          "writable": true
+        },
+        {
+          "name": "market_vault_signer",
+          "writable": true
+        },
+        {
+          "name": "user_token_source",
+          "writable": true
+        },
+        {
+          "name": "user_token_destination",
+          "writable": true
+        },
+        {
+          "name": "user_source_owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount_in",
+          "type": "u64"
+        },
+        {
+          "name": "minimum_amount_out",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "create_raydium_pool",
+      "discriminator": [65, 45, 119, 77, 204, 178, 84, 2],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "token_mint",
+          "writable": true
+        },
+        {
+          "name": "token_vault",
+          "writable": true
+        },
+        {
+          "name": "lp_init_auth",
+          "writable": true
+        },
+        {
+          "name": "lp_init_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "user_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "user_token_vault",
+          "writable": true
+        },
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "tai_mint"
+        },
+        {
+          "name": "cp_swap_program"
+        },
+        {
+          "name": "amm_config",
+          "docs": ["Which config the pool belongs to."]
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "pool_state",
+          "writable": true
+        },
+        {
+          "name": "lp_mint",
+          "writable": true
+        },
+        {
+          "name": "creator_lp_token",
+          "writable": true
+        },
+        {
+          "name": "token_0_vault",
+          "writable": true
+        },
+        {
+          "name": "token_1_vault",
+          "writable": true
+        },
+        {
+          "name": "create_pool_fee",
+          "docs": ["create pool fee account"],
+          "writable": true
+        },
+        {
+          "name": "observation_state",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "rent"
+        }
+      ],
+      "args": [
+        {
+          "name": "token_id",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "initialize_pool",
+      "discriminator": [95, 180, 10, 172, 84, 174, 232, 40],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "token_mint",
+          "writable": true
+        },
+        {
+          "name": "token_vault",
+          "writable": true
+        },
+        {
+          "name": "tai_vault",
+          "writable": true
+        },
+        {
+          "name": "user_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "user_token_vault",
+          "writable": true
+        },
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "tai_mint"
+        },
+        {
+          "name": "pool_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "pool_token_vault",
+          "writable": true
+        },
+        {
+          "name": "fee_collector_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "fee_collector_token_vault",
+          "writable": true
+        },
+        {
+          "name": "token_authority"
+        },
+        {
+          "name": "system_program"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "rent"
+        },
+        {
+          "name": "config_account"
+        },
+        {
+          "name": "token_metadata_program",
+          "docs": [
+            "We only pass it in to call it; we do not perform any reads/writes to it ourselves."
+          ]
+        },
+        {
+          "name": "metadata",
+          "docs": ["MPL metadata"],
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "token_id",
+          "type": "string"
+        },
+        {
+          "name": "initial_buy",
+          "type": "u64"
+        },
+        {
+          "name": "initial_tai_balance",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "sell",
+      "discriminator": [51, 230, 133, 164, 1, 127, 131, 173],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "tai_mint"
+        },
+        {
+          "name": "token_mint"
+        },
+        {
+          "name": "pool_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "user_token_vault",
+          "writable": true
+        },
+        {
+          "name": "pool_token_vault",
+          "writable": true
+        },
+        {
+          "name": "user_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "fee_collector_tai_vault",
+          "writable": true
+        },
+        {
+          "name": "token_authority"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "config_account"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount_meme",
+          "type": "u64"
+        },
+        {
+          "name": "min_tai_out",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "set_config",
+      "discriminator": [108, 158, 154, 175, 212, 98, 52, 66],
+      "accounts": [
+        {
+          "name": "config_account",
+          "writable": true
+        },
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "creation_fee",
+          "type": "u8"
+        },
+        {
+          "name": "trade_fee",
+          "type": "u64"
+        },
+        {
+          "name": "new_admin",
+          "type": "pubkey"
+        },
+        {
+          "name": "native_fee",
+          "type": "bool"
+        },
+        {
+          "name": "initial_buy_limit",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "setup_pool",
+      "discriminator": [243, 42, 150, 108, 117, 81, 222, 30],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "token_mint",
+          "writable": true
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "metadata",
+          "docs": ["MPL metadata"],
+          "writable": true
+        },
+        {
+          "name": "token_metadata_program",
+          "docs": [
+            "We only pass it in to call it; we do not perform any reads/writes to it ourselves."
+          ]
+        },
+        {
+          "name": "tai_mint",
+          "writable": true
+        },
+        {
+          "name": "payer_tai_account",
+          "writable": true
+        },
+        {
+          "name": "fee_collector_tai_account",
+          "writable": true
+        },
+        {
+          "name": "config_account"
+        },
+        {
+          "name": "fee_collector",
+          "writable": true
+        },
+        {
+          "name": "rent"
+        }
+      ],
+      "args": [
+        {
+          "name": "token_id",
+          "type": "string"
+        },
+        {
+          "name": "symbol",
+          "type": "string"
+        },
+        {
+          "name": "uri",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "setup_token",
+      "discriminator": [250, 23, 176, 66, 185, 242, 247, 55],
+      "accounts": [
+        {
+          "name": "pool"
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_mint",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "rent"
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "AmmConfig",
+      "discriminator": [218, 244, 33, 104, 203, 203, 43, 111]
+    },
+    {
+      "name": "FeeAccount",
+      "discriminator": [137, 191, 201, 34, 168, 222, 43, 138]
+    },
+    {
+      "name": "LiquidityPool",
+      "discriminator": [66, 38, 17, 64, 188, 80, 68, 129]
+    }
+  ],
+  "events": [
+    {
+      "name": "AiTokenCreated",
+      "discriminator": [215, 224, 156, 67, 235, 44, 34, 49]
+    },
+    {
+      "name": "RaydiumListed",
+      "discriminator": [7, 25, 233, 197, 13, 111, 224, 222]
+    },
+    {
+      "name": "TradeExecuted",
+      "discriminator": [41, 110, 64, 129, 60, 79, 179, 80]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidTokenSupply",
+      "msg": "Invalid token supply"
+    },
+    {
+      "code": 6001,
+      "name": "PriceCalculationFailed",
+      "msg": "Price calculation failed"
+    },
+    {
+      "code": 6002,
+      "name": "AmountTooSmall",
+      "msg": "Amount too small"
+    },
+    {
+      "code": 6003,
+      "name": "InsufficientTAIForCreation",
+      "msg": "Insufficient TAI for token creation"
+    },
+    {
+      "code": 6004,
+      "name": "InsufficientSOLForCreation",
+      "msg": "Insufficient SOL for token creation"
+    }
+  ],
+  "types": [
+    {
+      "name": "AiTokenCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "token_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "token_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "tai_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool_address",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "symbol",
+            "type": "string"
+          },
+          {
+            "name": "uri",
+            "type": "string"
+          },
+          {
+            "name": "initial_price",
+            "type": "f64"
+          },
+          {
+            "name": "token_supply",
+            "type": "u64"
+          },
+          {
+            "name": "tai_target_cap",
+            "type": "u64"
+          },
+          {
+            "name": "creation_fee",
+            "type": "u64"
+          },
+          {
+            "name": "initial_buy",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "TradeExecuted"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "AmmConfig",
+      "docs": ["Holds the current owner of the factory"],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "docs": ["Bump to identify PDA"],
+            "type": "u8"
+          },
+          {
+            "name": "disable_create_pool",
+            "docs": ["Status to control if new pool can be create"],
+            "type": "bool"
+          },
+          {
+            "name": "index",
+            "docs": ["Config index"],
+            "type": "u16"
+          },
+          {
+            "name": "trade_fee_rate",
+            "docs": ["The trade fee, denominated in hundredths of a bip (10^-6)"],
+            "type": "u64"
+          },
+          {
+            "name": "protocol_fee_rate",
+            "docs": ["The protocol fee"],
+            "type": "u64"
+          },
+          {
+            "name": "fund_fee_rate",
+            "docs": ["The fund fee, denominated in hundredths of a bip (10^-6)"],
+            "type": "u64"
+          },
+          {
+            "name": "create_pool_fee",
+            "docs": ["Fee for create a new pool"],
+            "type": "u64"
+          },
+          {
+            "name": "protocol_owner",
+            "docs": ["Address of the protocol fee owner"],
+            "type": "pubkey"
+          },
+          {
+            "name": "fund_owner",
+            "docs": ["Address of the fund fee owner"],
+            "type": "pubkey"
+          },
+          {
+            "name": "padding",
+            "docs": ["padding"],
+            "type": {
+              "array": ["u64", 16]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeeAccount",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trade_fee",
+            "type": "u8"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "creation_fee",
+            "type": "u64"
+          },
+          {
+            "name": "native_fee",
+            "type": "bool"
+          },
+          {
+            "name": "initial_buy",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LiquidityPool",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "token_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "tai_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "token_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "tai_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "token_supply",
+            "type": "u64"
+          },
+          {
+            "name": "tai_supply",
+            "type": "u64"
+          },
+          {
+            "name": "current_price",
+            "type": "u64"
+          },
+          {
+            "name": "total_volume",
+            "type": "u64"
+          },
+          {
+            "name": "last_trade_ts",
+            "type": "i64"
+          },
+          {
+            "name": "token_id",
+            "type": "string"
+          },
+          {
+            "name": "symbol",
+            "type": "string"
+          },
+          {
+            "name": "uri",
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "trades",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RaydiumListed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "token_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "tai_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "raydium_pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "lister",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          },
+          {
+            "name": "token_id",
+            "type": "string"
+          },
+          {
+            "name": "symbol",
+            "type": "string"
+          },
+          {
+            "name": "uri",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TradeExecuted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "kind",
+            "type": {
+              "defined": {
+                "name": "TradeKind"
+              }
+            }
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool_address",
+            "type": "pubkey"
+          },
+          {
+            "name": "token_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "tai_amount",
+            "type": "u64"
+          },
+          {
+            "name": "token_amount",
+            "type": "u64"
+          },
+          {
+            "name": "tai_supply",
+            "type": "u64"
+          },
+          {
+            "name": "token_supply",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          },
+          {
+            "name": "instant_price",
+            "type": "f64"
+          },
+          {
+            "name": "average_price",
+            "type": "f64"
+          },
+          {
+            "name": "trade_number",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TradeKind",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Buy"
+          },
+          {
+            "name": "Sell"
+          }
+        ]
+      }
+    }
+  ]
+}

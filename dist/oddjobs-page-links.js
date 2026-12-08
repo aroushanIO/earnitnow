@@ -1,0 +1,77 @@
+const pages = new Set(["/", "/about", "/search", "/sona", "/research", "/staking", "/ai-market"]);
+const pagePath = location.pathname.replace(/\/$/, "") || "/";
+const unavailable = "#feature-unavailable";
+const walletAction = /^(connect wallet|trade|stake|unstake|governance)$/i;
+
+function showUnavailable() {
+  let dialog = document.querySelector("#oddjobs-status");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "oddjobs-status";
+    dialog.setAttribute("aria-labelledby", "oddjobs-status-title");
+    dialog.style.cssText = "max-width: min(92vw, 25rem); border: 1px solid #ded5eb; border-radius: 12px; padding: 1.5rem; margin: auto; background: white;";
+    dialog.innerHTML = '<h2 id="oddjobs-status-title">Coming soon</h2><p style="margin: .5rem 0 1rem">This feature is unavailable in the Oddjobs preview.</p><form method="dialog"><button class="button-primary-xs">Close</button></form>';
+    document.body.append(dialog);
+  }
+  if (!dialog.open) dialog.showModal();
+}
+
+function stop(event) {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
+function isTars(hostname) {
+  return hostname === "tars.pro" || hostname.endsWith(".tars.pro");
+}
+
+function rewriteLink(link) {
+  const url = new URL(link.href);
+  const path = url.pathname.replace(/\/$/, "") || "/";
+  const isRelatedSocial = ["x.com", "discord.gg", "t.me"].includes(url.hostname) && url.pathname.toLowerCase().includes("tars");
+  if (isRelatedSocial || isTars(url.hostname) && !pages.has(path) || url.origin === location.origin && !pages.has(path)) {
+    if (link.getAttribute("href") !== unavailable) link.setAttribute("href", unavailable);
+  } else if (isTars(url.hostname)) {
+    link.setAttribute("href", url.pathname + url.search + url.hash);
+  }
+}
+
+document.querySelectorAll("a[href]").forEach(rewriteLink);
+new MutationObserver((records) => {
+  for (const record of records) {
+    if (record.type === "attributes") rewriteLink(record.target);
+    for (const node of record.addedNodes) {
+      if (!(node instanceof Element)) continue;
+      if (node.matches("a[href]")) rewriteLink(node);
+      node.querySelectorAll("a[href]").forEach(rewriteLink);
+    }
+  }
+}).observe(document.body, { childList: true, subtree: true, attributeFilter: ["href"] });
+
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || event.defaultPrevented) return;
+  const button = event.target.closest("button");
+  const isSearchAction = pagePath === "/search" && button && !button.hasAttribute("aria-label") && button.closest("main");
+  if (button && (walletAction.test(button.textContent.trim()) || isSearchAction)) {
+    stop(event);
+    showUnavailable();
+    return;
+  }
+  const link = event.target.closest("a[href]");
+  if (!link) return;
+  rewriteLink(link);
+  const url = new URL(link.href);
+  if (url.hash === unavailable) {
+    stop(event);
+    showUnavailable();
+  } else if (url.origin === location.origin && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    stop(event);
+    location.assign(url.pathname + url.search + url.hash);
+  }
+}, { capture: true });
+
+document.addEventListener("keydown", (event) => {
+  if (pagePath !== "/search" || event.key !== "Enter" || !(event.target instanceof HTMLInputElement) || event.target.placeholder !== "Give Tars a task...") return;
+  stop(event);
+  showUnavailable();
+}, { capture: true });
