@@ -3,8 +3,12 @@ const pagePath = location.pathname.replace(/\/$/, "") || "/";
 const unavailable = "#feature-unavailable";
 const walletAction = /^(trade|stake|unstake|governance)$/i;
 const hostedSignIn = location.hostname === "oddjobs-agents.abhishekroushan2194.chatgpt.site";
-const providers = ["Claude", "ChatGPT", "Google", "X", "MetaMask"];
-const clerkProviders = new Set(["Google", "X", "MetaMask"]);
+const providers = [
+  { name: "ChatGPT", logo: "chatgpt", native: true },
+  { name: "Google", logo: "google" },
+  { name: "X", logo: "x" },
+  { name: "MetaMask", logo: "metamask" },
+].filter((provider) => !provider.native || hostedSignIn);
 const clerkSignUp = "https://capital-vulture-8609.accounts.dev/sign-up";
 const signupControl = "a[href], button";
 
@@ -25,33 +29,105 @@ function showSignup() {
     dialog = document.createElement("dialog");
     dialog.id = "oddjobs-signup";
     dialog.setAttribute("aria-labelledby", "oddjobs-signup-title");
-    dialog.innerHTML = '<form method="dialog"><button class="oddjobs-signup-close" aria-label="Close sign-up options">×</button></form><h2 id="oddjobs-signup-title">Sign up for Oddjobs</h2><p class="oddjobs-signup-help">Choose Google, X, or MetaMask again on the Clerk sign-up screen.</p><div class="oddjobs-signup-options"></div>';
-    const options = dialog.querySelector(".oddjobs-signup-options");
-    for (const provider of providers) {
-      const usesChatGPT = provider === "ChatGPT" && hostedSignIn;
-      const usesClerk = clerkProviders.has(provider);
-      const canSignIn = usesChatGPT || usesClerk;
-      const control = document.createElement(canSignIn ? "a" : "button");
-      control.className = "oddjobs-signup-option";
-      control.append("Sign up with " + provider);
-      if (usesChatGPT) {
-        control.href = "/signin-with-chatgpt?" + new URLSearchParams({ return_to: location.pathname });
-        control.target = "_top";
-      } else if (usesClerk) {
+    dialog.innerHTML = `
+      <form method="dialog"><button class="oddjobs-signup-close" aria-label="Close sign-up options">×</button></form>
+      <h2 id="oddjobs-signup-title">Sign up for Oddjobs</h2>
+      <div class="oddjobs-provider-picker" role="group" aria-label="Sign-up providers">
+        <button type="button" class="oddjobs-provider-side" data-step="-1">
+          <span class="oddjobs-provider-tile"><img alt="" width="30" height="30"></span>
+          <span class="oddjobs-provider-name"></span>
+        </button>
+        <div class="oddjobs-provider-current" aria-live="polite" aria-atomic="true">
+          <span class="oddjobs-provider-tile"><img alt="" width="52" height="52"></span>
+          <span class="oddjobs-provider-name"></span>
+        </div>
+        <button type="button" class="oddjobs-provider-side" data-step="1">
+          <span class="oddjobs-provider-tile"><img alt="" width="30" height="30"></span>
+          <span class="oddjobs-provider-name"></span>
+        </button>
+      </div>
+      <a class="oddjobs-signup-continue" aria-describedby="oddjobs-signup-help"></a>
+      <p class="oddjobs-signup-help" id="oddjobs-signup-help"></p>
+    `;
+
+    const picker = dialog.querySelector(".oddjobs-provider-picker");
+    const previous = picker.firstElementChild;
+    const current = picker.querySelector(".oddjobs-provider-current");
+    const next = picker.lastElementChild;
+    const continueLink = dialog.querySelector(".oddjobs-signup-continue");
+    const help = dialog.querySelector(".oddjobs-signup-help");
+    let index = 0;
+    let touchStart = null;
+    let lastSwipe = -Infinity;
+    let animation;
+
+    function providerAt(offset) {
+      return providers[(index + offset + providers.length) % providers.length];
+    }
+
+    function renderTile(tile, provider) {
+      tile.dataset.provider = provider.logo;
+      tile.querySelector("img").src = "/auth-logos/" + provider.logo + ".png";
+      tile.querySelector(".oddjobs-provider-name").textContent = provider.name;
+      if (tile instanceof HTMLButtonElement) {
+        tile.setAttribute("aria-label", "Choose " + provider.name);
+      }
+    }
+
+    function update(step = 0) {
+      index = (index + step + providers.length) % providers.length;
+      const selected = providerAt(0);
+      renderTile(previous, providerAt(-1));
+      renderTile(current, selected);
+      renderTile(next, providerAt(1));
+      continueLink.textContent = "Continue with " + selected.name;
+      if (selected.native) {
+        continueLink.href = "/signin-with-chatgpt?" + new URLSearchParams({ return_to: location.pathname });
+        continueLink.target = "_top";
+        continueLink.removeAttribute("referrerpolicy");
+        help.textContent = "Opens ChatGPT sign-in.";
+      } else {
         const portal = new URL(clerkSignUp);
         if (hostedSignIn) portal.searchParams.set("redirect_url", location.origin + location.pathname);
-        control.href = portal.href;
-        control.referrerPolicy = "origin";
-      } else {
-        control.type = "button";
-        control.disabled = true;
-        const status = document.createElement("span");
-        status.className = "oddjobs-signup-status";
-        status.textContent = "Unavailable";
-        control.append(status);
+        continueLink.href = portal.href;
+        continueLink.removeAttribute("target");
+        continueLink.referrerPolicy = "origin";
+        help.textContent = "Select " + selected.name + " on the Clerk sign-up screen.";
       }
-      options.append(control);
+
+      if (step && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        animation?.cancel();
+        animation = current.animate(
+          [{ opacity: 0.45, transform: "translateX(" + step * 13 + "px)" }, { opacity: 1, transform: "translateX(0)" }],
+          { duration: 190, easing: "ease-out" },
+        );
+      }
     }
+
+    picker.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-step]");
+      if (button && performance.now() - lastSwipe > 350) update(Number(button.dataset.step));
+    });
+    dialog.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      update(event.key === "ArrowRight" ? 1 : -1);
+    });
+    picker.addEventListener("touchstart", (event) => {
+      touchStart = event.touches.length === 1 ? event.touches[0] : null;
+    }, { passive: true });
+    picker.addEventListener("touchend", (event) => {
+      if (!touchStart || !event.changedTouches.length) return;
+      const touch = event.changedTouches[0];
+      const distance = touch.clientX - touchStart.clientX;
+      const vertical = touch.clientY - touchStart.clientY;
+      touchStart = null;
+      if (Math.abs(distance) < 40 || Math.abs(distance) < Math.abs(vertical)) return;
+      lastSwipe = performance.now();
+      update(distance < 0 ? 1 : -1);
+    }, { passive: true });
+
+    update();
     document.body.append(dialog);
   }
   if (!dialog.open) dialog.showModal();

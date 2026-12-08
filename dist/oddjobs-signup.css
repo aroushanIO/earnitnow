@@ -1,76 +1,138 @@
 #oddjobs-signup {
-  width: min(430px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
+  position: fixed;
+  inset: 0;
+  width: min(480px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
   margin: auto;
-  padding: 25px;
+  padding: clamp(19px, 5vw, 32px);
   overflow: auto;
-  color: #1c1725;
+  color: #20152e;
   background: #fff;
-  border: 1px solid #e0d9ea;
-  border-radius: 14px;
-  box-shadow: 0 22px 75px #1f123e40;
+  border: 1px solid #e2d9ec;
+  border-radius: 20px;
+  box-shadow: 0 25px 85px #21113d50;
+  text-align: center;
 }
 
-#oddjobs-signup::backdrop { background: #170c2b66; }
+#oddjobs-signup::backdrop {
+  background: #170c2b76;
+  backdrop-filter: blur(5px);
+}
 
 #oddjobs-signup h2 {
-  margin: 0 35px 19px 0;
-  font-size: 24px;
-  font-weight: 650;
-  line-height: 1.2;
+  margin: 10px 26px 22px;
+  font-size: clamp(23px, 5vw, 30px);
+  font-weight: 660;
+  line-height: 1.15;
+  letter-spacing: -.035em;
 }
 
 .oddjobs-signup-close {
   position: absolute;
-  inset: 16px 16px auto auto;
-  width: 34px;
-  height: 34px;
-  color: inherit;
-  background: #f5f1fa;
-  border: 1px solid #e0d9ea;
-  border-radius: 7px;
-  font-size: 22px;
+  inset: 11px 11px auto auto;
+  display: grid;
+  width: 37px;
+  height: 37px;
+  place-items: center;
+  color: #412958;
+  background: #f7f3fb;
+  border: 1px solid #e7dff0;
+  border-radius: 10px;
+  font-size: 23px;
   line-height: 1;
+  cursor: pointer;
 }
 
-.oddjobs-signup-options { display: grid; gap: 8px; }
-
-.oddjobs-signup-option {
-  display: flex;
+.oddjobs-provider-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-height: 45px;
-  padding: 9px 12px;
-  color: #211438;
-  background: #f4eefb;
-  border: 1px solid #d9c9ef;
-  border-radius: 8px;
-  text-align: left;
-  font-weight: 600;
+  gap: clamp(5px, 2.5vw, 15px);
+  margin-bottom: 18px;
+  padding: clamp(9px, 3vw, 19px);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 90%, #ebdbfc, #f6effd 63%, #faf6ff);
+  border: 1px solid #e8dafa;
+  border-radius: 16px;
+  touch-action: pan-y;
 }
 
-a.oddjobs-signup-option:hover { background: #e9def8; }
-
-.oddjobs-signup-option:disabled {
-  color: #635b70;
-  background: #f8f7fa;
-  border-color: #e8e2ef;
-  cursor: default;
+.oddjobs-provider-side,
+.oddjobs-provider-current {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: 8px;
+  padding: 9px 3px;
+  border: 1px solid transparent;
+  border-radius: 12px;
 }
 
-.oddjobs-signup-status { font-size: 12px; font-weight: 500; }
+.oddjobs-provider-side {
+  color: #604a73;
+  background: transparent;
+  cursor: pointer;
+}
+
+.oddjobs-provider-side:hover {
+  color: #382049;
+  background: #fff9;
+  border-color: #e0d1ee;
+}
+
+.oddjobs-provider-current {
+  padding-block: 13px 11px;
+  color: #271738;
+  background: #fff;
+  border-color: #ddc9f1;
+  box-shadow: 0 9px 20px #62368c19;
+}
+
+.oddjobs-provider-tile {
+  display: grid;
+  width: 49px;
+  height: 49px;
+  place-items: center;
+  background: #fff;
+  border: 1px solid #e6d9ef;
+  border-radius: 11px;
+}
+
+.oddjobs-provider-current .oddjobs-provider-tile {
+  width: clamp(59px, 15vw, 75px);
+  height: clamp(59px, 15vw, 75px);
+  border: 0;
+  border-radius: 14px;
+  background: #f7f3fb;
+}
+
+.oddjobs-provider-tile img { display: block; object-fit: contain; }
+.oddjobs-provider-current img { width: clamp(38px, 10vw, 52px); height: clamp(38px, 10vw, 52px); }
+.oddjobs-provider-name { font-size: 13px; font-weight: 600; }
+.oddjobs-provider-current .oddjobs-provider-name { font-size: 16px; font-weight: 700; }
+
+.oddjobs-signup-continue {
+  display: grid;
+  min-height: 48px;
+  place-items: center;
+  padding: 9px 14px;
+  color: #fff;
+  background: #36204f;
+  border-radius: 9px;
+  font-weight: 650;
+}
+
+.oddjobs-signup-continue:hover { color: #fff; background: #4d306b; }
+
+.oddjobs-signup-help {
+  margin: 10px 0 0;
+  color: #61536b;
+  font-size: 13px;
+  line-height: 1.45;
+}
 
 #oddjobs-signup :focus-visible,
 [data-oddjobs-signup]:focus-visible {
   outline: 2px solid #633ab3;
   outline-offset: 3px;
-}
-
-.oddjobs-signup-help {
-  margin: -10px 0 16px;
-  color: #655972;
-  font-size: 14px;
-  line-height: 1.45;
 }
