@@ -764,6 +764,8 @@ document.addEventListener("click", (event) => {
   if (!link) return;
   rewriteLink(link);
   const url = new URL(link.href);
+  if (pagePath === "/work" && link.hasAttribute("data-work-route") && url.origin === location.origin
+    && url.pathname === "/work/") return;
   if (url.hash === unavailable) {
     stop(event);
     showUnavailable();

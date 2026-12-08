@@ -64,6 +64,7 @@
   function link(label, path, className) {
     const element = node("a", className, label);
     element.href = path;
+    if (path.startsWith("/work/")) element.dataset.workRoute = "";
     return element;
   }
 
@@ -103,7 +104,7 @@
     const title = node("h3");
     title.append(link(item.title, listingUrl(item.id)));
     const foot = node("div", "oj-work-card-foot");
-    const secondary = item.example ? categories[item.category] : item.mine ? "Your listing" : item.submissions + (item.submissions === 1 ? " submission" : " submissions");
+    const secondary = item.example ? "Example listing" : item.mine ? "Your listing" : item.submissions + (item.submissions === 1 ? " submission" : " submissions");
     foot.append(pill(item), node("span", "", secondary));
     content.append(node("p", "", item.publisher + " · " + categories[item.category]), title, tags(item.skills, true), foot);
     article.append(cover, content);
@@ -341,7 +342,7 @@
   skillFilter.addEventListener("change", () => { skills.name = skillFilter.value; renderBoard(); });
   examplesButton.addEventListener("click", () => { examplesOn = !examplesOn; skills.name = ""; renderBoard(); });
   document.querySelector(".oj-work-main").addEventListener("click", (event) => {
-    const target = event.target.closest('a[href^="/work/"]');
+    const target = event.target.closest("a[data-work-route]");
     if (!target || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
     history.pushState(null, "", target.href);
