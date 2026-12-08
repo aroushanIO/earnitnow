@@ -50,6 +50,10 @@ function loadClerk() {
 function clerkFlowUrl(marker) {
   const url = new URL(location.pathname, location.origin);
   url.searchParams.set(marker, "1");
+  const agentId = new URL(location.href).searchParams.get("agent");
+  if (location.pathname.replace(/\/$/, "") === "/ai-market" && /^[0-9a-f-]{36}$/.test(agentId || "")) {
+    url.searchParams.set("agent", agentId);
+  }
   return url.href;
 }
 

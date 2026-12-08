@@ -233,3 +233,42 @@
 .oj-market-goal { margin: 7px 0 12px; color: #5e5268; font-size: .87rem; line-height: 1.45; overflow-wrap: anywhere; }
 .oj-market-card-footer { margin-top: auto; padding-top: 9px; border-top: 1px solid #eee6f3; color: #655672; font-size: .79rem; }
 .oj-market-empty { margin: 0; padding: 24px 12px; border: 1px dashed #dfd2eb; border-radius: 11px; color: #685875; text-align: center; }
+
+#oddjobs-agent { border-radius: 15px; box-shadow: 0 16px 48px #20162c30; }
+.oj-agent-top { color: #241636; background: #faf8fc; border-bottom: 1px solid #eee7f3; }
+.oj-agent-top p { color: #675875; }
+.oj-agent-emblem { background: #eee7f7; box-shadow: none; border-color: #dcd0eb; }
+.oj-agent-emblem span { background: #5c4081; box-shadow: none; }
+.oj-agent-close { color: #49335f; border-color: #e5dced; background: white; }
+.oj-agent-reel { background: #2e203a; box-shadow: none; border-color: #2e203a; }
+.oj-agent-reel-window { background: #faf7fc; box-shadow: none; border-color: #e5dced; }
+.oj-agent-api { background: #faf8fc; border: 1px solid #e8deef; padding: 10px; }
+.oj-agent-secret:empty { display: none; }
+.oj-market-card-footer > div { display: flex; gap: 5px; flex-wrap: wrap; }
+.oj-market-card > button { align-self: flex-start; margin-top: 10px; }
+
+#oj-agent-access {
+  position: fixed;
+  inset: 0;
+  width: min(470px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid #e5dced;
+  border-radius: 13px;
+  background: white;
+  color: #241636;
+  text-align: left;
+  box-shadow: 0 16px 48px #20162c30;
+}
+#oj-agent-access::backdrop { background: #20162c85; }
+#oj-agent-access h2 { margin: 0 36px 5px 0; font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
+#oj-agent-access h3 { font-size: .9rem; font-weight: 700; }
+.oj-access-close { position: absolute; top: 11px; right: 11px; width: 30px; height: 30px; border: 1px solid #e5dced; border-radius: 7px; cursor: pointer; }
+.oj-access-message { margin: 0 0 12px; color: #62516f; font-size: .87rem; }
+.oj-access-link { display: flex; gap: 6px; margin-bottom: 15px; }
+.oj-access-link input { flex: 1; width: 0; border: 1px solid #e5dced; border-radius: 7px; padding: 6px 8px; font-size: .8rem; }
+.oj-access-content ul { margin: 0; padding: 0; list-style: none; }
+.oj-access-content li { display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 7px 0; font-size: .82rem; color: #62516f; }
+.oj-access-content li > div { display: flex; gap: 5px; flex: none; }

@@ -25,7 +25,13 @@
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let dialog;
   let database;
+  const endpoint = "/api/oddjobs/agents";
   let agents = [];
+  let localDrafts = [];
+  let sharedAgents = [];
+  let accountId;
+  let accountRevision = 0;
+  let accessDialog;
   let shelf;
   let query = "";
   let oldestFirst = false;
@@ -55,9 +61,38 @@
     });
   }
 
-  async function saveAgent(agent) {
-    await agentStore("readwrite", (store) => store.put(agent));
-    agents = [...agents.filter((item) => item.id !== agent.id), agent];
+  async function accountRequest(path = "", options = {}) {
+    const clerk = await loadClerk();
+    const token = await clerk.session?.getToken();
+    if (!token) throw new Error("Sign in to Oddjobs first.");
+    const headers = new Headers(options.headers);
+    headers.set("Authorization", "Bearer " + token);
+    const response = await fetch(endpoint + path, { ...options, headers, cache: "no-store" });
+    const data = await response.json().catch(() => undefined);
+    if (!response.ok || !data) throw new Error(data?.error || "Could not reach Oddjobs. Try again.");
+    return data;
+  }
+
+  function sendJSON(method, data) {
+    return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
+  }
+
+  async function saveAgent(agent, apiKey = "") {
+    const form = new FormData();
+    const { knowledgeFiles, ...config } = agent;
+    config.retainedFiles = knowledgeFiles.filter((file) => file.id).map((file) => file.id);
+    form.set("configuration", JSON.stringify(config));
+    for (const file of knowledgeFiles) if (file instanceof File) form.append("files", file);
+    if (apiKey) form.set("apiKey", apiKey);
+    const revision = accountRevision;
+    const saved = await accountRequest("/" + agent.id, { method: "PUT", body: form });
+    if (revision !== accountRevision) throw new Error("The active account changed.");
+    agents = [...agents.filter((item) => item.id !== saved.id), saved];
+    if (localDrafts.some((entry) => entry.id === saved.id)) {
+      localDrafts = localDrafts.filter((entry) => entry.id !== saved.id);
+      await agentStore("readwrite", (store) => store.delete(saved.id)).catch(() => {});
+    }
+    return saved;
   }
 
   function symbol(provider) {
@@ -83,7 +118,12 @@
     return card;
   }
 
-  function openWizard(agent) {
+  async function openWizard(agent) {
+    const clerk = await loadClerk().catch(() => null);
+    if (!clerk?.session) {
+      showSignup();
+      return;
+    }
     if (dialog) {
       if (!dialog.open) dialog.showModal();
       return;
@@ -125,8 +165,8 @@
           <label>Exact model ID <small>Optional</small><input name="model" maxlength="120" placeholder="Leave blank to choose when you connect a runtime"></label>
           <fieldset class="oj-agent-mode">
             <legend>Setup method</legend>
-            <label><input type="radio" name="mode" value="files" checked> Upload data</label>
-            <label><input type="radio" name="mode" value="api"> API key setup</label>
+            <label><input type="radio" name="mode" value="files" checked> Add knowledge files</label>
+            <label><input type="radio" name="mode" value="api"> Model only</label>
           </fieldset>
           <div class="oj-agent-files">
             <label class="oj-agent-upload">Choose knowledge files<input name="knowledge" type="file" accept=".txt,.md,.json,.csv,.pdf" multiple><small>TXT, Markdown, JSON, CSV, or PDF · 20 MB total</small></label>
@@ -134,10 +174,13 @@
             <a class="oj-agent-export-link" target="_blank" rel="noopener noreferrer" hidden></a>
             <small class="oj-agent-hint">Extract ZIP exports first and choose the files you want your agent to use.</small>
           </div>
-          <div class="oj-agent-api" hidden>
+          <div class="oj-agent-api">
+            <label>Provider API key <small>Optional until you connect a model</small>
+              <input name="apiKey" type="password" maxlength="1024" placeholder="Paste your provider’s project key" autocomplete="off" spellcheck="false" autocapitalize="off" disabled>
+            </label>
             <p class="oj-agent-secret"></p>
             <a class="oj-agent-key-link" target="_blank" rel="noopener noreferrer" hidden>Get a provider API key</a>
-            <small class="oj-agent-hint">Set this secret on the server when the agent runtime is connected.</small>
+            <small class="oj-agent-hint">Your key is verified and stored encrypted. People you approve never see it.</small>
           </div>
         </section>
         <p class="oj-agent-error" role="alert"></p>
@@ -160,7 +203,6 @@
     const choices = dialog.querySelector(".oj-agent-choices");
     const reel = dialog.querySelector(".oj-agent-reel-window");
     const filesPanel = dialog.querySelector(".oj-agent-files");
-    const apiPanel = dialog.querySelector(".oj-agent-api");
     const fileList = dialog.querySelector(".oj-agent-file-list");
     const exportLink = dialog.querySelector(".oj-agent-export-link");
     const keyLink = dialog.querySelector(".oj-agent-key-link");
@@ -168,6 +210,7 @@
     const models = new Map();
     let step = 0;
     let provider;
+    let keyProvider;
     let roll;
     let busy = false;
     let files = [];
@@ -205,12 +248,12 @@
     function updateMethod() {
       const api = form.elements.mode.value === "api";
       filesPanel.hidden = api;
-      apiPanel.hidden = !api;
+      form.elements.apiKey.disabled = !provider;
       exportLink.hidden = !provider;
       keyLink.hidden = !provider;
-      secret.textContent = provider
-        ? "Server secret: " + provider.secret
-        : "Select a model to see which server secret to configure.";
+      secret.textContent = agent?.connected && agent.model.provider === provider?.id
+        ? "Key connected. Enter a new key to replace it."
+        : "";
       if (provider) {
         exportLink.href = provider.exportUrl;
         exportLink.textContent = provider.exportLabel;
@@ -219,7 +262,9 @@
     }
 
     async function selectProvider(option) {
+      if (keyProvider !== option.id) form.elements.apiKey.value = "";
       provider = option;
+      keyProvider = option.id;
       for (const [id, button] of models) button.setAttribute("aria-pressed", String(id === option.id));
       updateMethod();
       error.textContent = "";
@@ -289,6 +334,7 @@
       form.elements.mode.value = agent.setup.method === "api-key" ? "api" : "files";
       files = agent.knowledgeFiles.slice();
       provider = providers.find((option) => option.id === agent.model.provider);
+      keyProvider = provider?.id;
       if (provider) {
         models.get(provider.id).setAttribute("aria-pressed", "true");
         reel.replaceChildren(symbol(provider));
@@ -351,7 +397,7 @@
       const values = Object.fromEntries(new FormData(form));
       const api = values.mode === "api";
       if (!api && files.length === 0) {
-        error.textContent = "Add a knowledge file or choose API key setup.";
+        error.textContent = "Add a knowledge file or choose Model only.";
         form.elements.knowledge.focus();
         return;
       }
@@ -365,7 +411,7 @@
       try {
         const entry = {
           id: agent?.id ?? crypto.randomUUID(),
-          createdAt: agent?.createdAt ?? Date.now(),
+          revision: agent?.revision,
           version: 1,
           name: values.agentName,
           role: values.role,
@@ -381,15 +427,16 @@
           setup: { method: api ? "api-key" : "knowledge-files", secretName: api ? provider.secret : null },
           knowledgeFiles: api ? [] : files,
         };
-        await saveAgent(entry);
+        const saved = await saveAgent(entry, values.apiKey?.trim());
+        form.elements.apiKey.value = "";
         query = "";
         const search = marketSearch();
         if (search) search.value = "";
-        renderAgents(entry.id);
+        renderAgents(saved.id);
         wizard.close();
         shelf?.querySelector("[data-saved-agent]")?.focus();
-      } catch {
-        error.textContent = "Could not save this agent. Check your browser’s storage and try again.";
+      } catch (failure) {
+        error.textContent = failure.message || "Could not save this agent. Try again.";
       } finally {
         busy = false;
         create.disabled = false;
@@ -412,13 +459,14 @@
     if (!shelf) return;
     const grid = shelf.querySelector(".oj-market-grid");
     const empty = shelf.querySelector(".oj-market-empty");
-    const matches = agents.filter((agent) =>
+    const list = [...agents, ...localDrafts.filter((draft) => !agents.some((agent) => agent.id === draft.id))];
+    const matches = list.filter((agent) =>
       [agent.name, agent.role, agent.goal, agent.model.family].some((value) => value.toLowerCase().includes(query))
     ).sort((a, b) => oldestFirst ? a.createdAt - b.createdAt : b.createdAt - a.createdAt);
 
     grid.replaceChildren();
     empty.hidden = matches.length > 0;
-    empty.textContent = agents.length ? "No agents match your search." : "Create an agent to see it here.";
+    empty.textContent = list.length ? "No agents match your search." : "Create an agent to see it here.";
     for (const agent of matches) {
       const card = document.createElement("article");
       card.className = "oj-market-card";
@@ -427,7 +475,7 @@
       const type = symbol(providers.find((provider) => provider.id === agent.model.provider));
       const status = document.createElement("span");
       status.className = "oj-market-card-status";
-      status.textContent = "Setup saved";
+      status.textContent = agent.access === "owner" ? "Private" : "Local draft";
       header.append(type, status);
       const title = document.createElement("h3");
       title.textContent = agent.name;
@@ -441,16 +489,172 @@
       footer.className = "oj-market-card-footer";
       const info = document.createElement("span");
       const count = agent.knowledgeFiles.length;
-      info.textContent = agent.setup.method === "api-key" ? "Awaiting model connection" : count + (count === 1 ? " knowledge file" : " knowledge files");
+      info.textContent = agent.connected ? "Model key connected" : count ? count + (count === 1 ? " knowledge file" : " knowledge files") : "Model key needed";
       const edit = document.createElement("button");
       edit.type = "button";
-      edit.textContent = "Edit";
-      edit.setAttribute("aria-label", "Edit " + agent.name);
+      edit.textContent = agent.access === "owner" ? "Edit" : "Move to account";
+      edit.setAttribute("aria-label", edit.textContent + " " + agent.name);
       if (agent.id === activeId) edit.dataset.savedAgent = "";
       edit.addEventListener("click", () => openWizard(agent));
-      footer.append(info, edit);
+      const actions = document.createElement("div");
+      actions.append(edit);
+      if (agent.access === "owner") {
+        const access = document.createElement("button");
+        access.type = "button";
+        access.textContent = "Access";
+        access.setAttribute("aria-label", "Manage access to " + agent.name);
+        access.addEventListener("click", () => showAgentAccess(agent.id));
+        actions.append(access);
+      }
+      footer.append(info, actions);
       card.append(header, title, role, goal, footer);
       grid.append(card);
+    }
+    for (const agent of sharedAgents) {
+      if (!agent.name.toLowerCase().includes(query)) continue;
+      const card = document.createElement("article");
+      card.className = "oj-market-card";
+      const name = document.createElement("h3");
+      name.textContent = agent.name;
+      const description = document.createElement("p");
+      description.className = "oj-market-role";
+      description.textContent = agent.model + " · " + accessLabel(agent.access);
+      card.append(name, description);
+      accessButton(card, "View access", () => showAgentAccess(agent.id));
+      grid.append(card);
+    }
+    empty.hidden = grid.childElementCount > 0;
+  }
+
+  function accessLabel(status) {
+    return { pending: "Request pending", approved: "Access approved", denied: "Request declined", revoked: "Access removed" }[status] || "Private";
+  }
+
+  function accessButton(parent, label, action, message) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "oj-market-import";
+    button.textContent = label;
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        await action();
+      } catch (error) {
+        if (message) message.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+    parent.append(button);
+  }
+
+  async function showAgentAccess(id) {
+    if (accessDialog) return;
+    const modal = document.createElement("dialog");
+    modal.id = "oj-agent-access";
+    modal.setAttribute("aria-labelledby", "oj-access-title");
+    modal.innerHTML = `
+      <form method="dialog"><button class="oj-access-close" type="submit" aria-label="Close access">×</button></form>
+      <h2 id="oj-access-title">Agent access</h2>
+      <p class="oj-access-message" role="status">Loading…</p>
+      <div class="oj-access-content"></div>
+    `;
+    const content = modal.querySelector(".oj-access-content");
+    const message = modal.querySelector(".oj-access-message");
+    accessDialog = modal;
+    modal.addEventListener("close", () => {
+      modal.remove();
+      if (accessDialog === modal) accessDialog = undefined;
+    }, { once: true });
+    document.body.append(modal);
+    modal.showModal();
+
+    const clerk = await loadClerk().catch(() => null);
+    if (!clerk?.session) {
+      message.textContent = "Sign in to request access to this agent.";
+      accessButton(content, "Sign up or sign in", () => {
+        modal.close();
+        showSignup();
+      });
+      return;
+    }
+
+    try {
+      const agent = await accountRequest("/" + id);
+      modal.querySelector("h2").textContent = agent.name;
+      if (agent.access !== "owner") {
+        function requesterState(status) {
+          content.replaceChildren();
+          message.textContent = status === "available"
+            ? "This agent is private. Its creator can approve your request."
+            : accessLabel(status) + (status === "approved" ? ". The agent can be used once its runtime is available." : ".");
+          if (status === "available") accessButton(content, "Request access", async () => {
+            const name = String(clerk.user?.fullName || clerk.user?.username || "Oddjobs member").slice(0, 80);
+            const saved = await accountRequest("/" + id + "/access", sendJSON("POST", { name }));
+            sharedAgents = [...sharedAgents.filter((entry) => entry.id !== id), saved];
+            renderAgents();
+            requesterState(saved.access);
+          }, message);
+        }
+        requesterState(agent.access);
+        return;
+      }
+
+      message.textContent = "Share a request link. You decide who can use this agent.";
+      const linkBox = document.createElement("div");
+      linkBox.className = "oj-access-link";
+      const link = document.createElement("input");
+      link.readOnly = true;
+      link.setAttribute("aria-label", "Agent request link");
+      const url = new URL("/ai-market", location.origin);
+      url.searchParams.set("agent", id);
+      link.value = url.href;
+      linkBox.append(link);
+      accessButton(linkBox, "Copy link", async () => {
+        try {
+          await navigator.clipboard.writeText(link.value);
+          message.textContent = "Request link copied.";
+        } catch {
+          link.select();
+          message.textContent = "Copy the selected request link.";
+        }
+      });
+      const heading = document.createElement("h3");
+      heading.textContent = "Access requests";
+      const requests = document.createElement("ul");
+      content.append(linkBox, heading, requests);
+
+      async function renderRequests() {
+        const entries = await accountRequest("/" + id + "/access");
+        requests.replaceChildren();
+        if (!entries.length) {
+          const empty = document.createElement("li");
+          empty.textContent = "No requests yet.";
+          requests.append(empty);
+        }
+        for (const entry of entries) {
+          const row = document.createElement("li");
+          const person = document.createElement("span");
+          person.textContent = entry.display_name + " · " + accessLabel(entry.status);
+          person.title = "Member " + entry.requester.slice(-10);
+          const decisions = document.createElement("div");
+          const decide = (label, status) => accessButton(decisions, label, async () => {
+            await accountRequest("/" + id + "/access/" + encodeURIComponent(entry.requester), sendJSON("PATCH", { status }));
+            await renderRequests();
+          }, message);
+          if (entry.status === "pending") {
+            decide("Approve", "approved");
+            decide("Decline", "denied");
+          } else if (entry.status === "approved") {
+            decide("Revoke", "revoked");
+          }
+          row.append(person, decisions);
+          requests.append(row);
+        }
+      }
+      await renderRequests();
+    } catch (error) {
+      message.textContent = error.message || "Could not load agent access.";
     }
   }
 
@@ -502,7 +706,7 @@
     section.setAttribute("aria-labelledby", "oj-market-title");
     section.innerHTML = `
       <div class="oj-market-heading">
-        <div><h2 id="oj-market-title">Your agents</h2><p>Saved in this browser</p></div>
+        <div><h2 id="oj-market-title">Your agents</h2></div>
         <button class="oj-market-import" type="button">Import a previous draft</button>
         <input type="file" aria-label="Import an Oddjobs draft" accept=".json,application/json" hidden>
       </div>
@@ -523,12 +727,7 @@
       try {
         if (file.size > 30 * 1024 * 1024) throw new Error("draft");
         const agent = importedAgent(JSON.parse(await file.text()));
-        await saveAgent(agent);
-        query = "";
-        const search = marketSearch();
-        if (search) search.value = "";
-        renderAgents(agent.id);
-        message.textContent = agent.name + " imported.";
+        await openWizard(agent);
       } catch {
         message.textContent = "Could not import that file. Choose an Oddjobs draft JSON with up to 20 MB of attachments.";
       } finally {
@@ -573,14 +772,42 @@
   mountMarket();
   new MutationObserver(mountMarket).observe(document.body, { childList: true, subtree: true });
   agentStore("readonly", (store) => store.getAll()).then((stored) => {
-    const current = new Map(stored.map((agent) => [agent.id, agent]));
-    for (const agent of agents) current.set(agent.id, agent);
-    agents = Array.from(current.values());
+    localDrafts = stored;
     renderAgents();
-  }).catch(() => {
-    const message = shelf?.querySelector(".oj-market-message");
-    if (message) message.textContent = "Could not load agents from this browser.";
-  });
+  }).catch(() => {});
+
+  async function refreshAccount(clerk) {
+    const id = clerk.session ? clerk.user?.id : undefined;
+    if (id === accountId) return;
+    accountId = id;
+    agents = [];
+    sharedAgents = [];
+    const revision = ++accountRevision;
+    accessDialog?.close();
+    dialog?.close();
+    renderAgents();
+    if (!id) return;
+    try {
+      const result = await accountRequest();
+      if (revision !== accountRevision) return;
+      const current = new Map(result.owned.map((agent) => [agent.id, agent]));
+      for (const agent of agents) current.set(agent.id, agent);
+      agents = Array.from(current.values());
+      sharedAgents = result.access;
+      renderAgents();
+    } catch (error) {
+      if (revision !== accountRevision) return;
+      const message = shelf?.querySelector(".oj-market-message");
+      if (message) message.textContent = error.message;
+    }
+  }
+
+  loadClerk().then(async (clerk) => {
+    clerk.addListener(() => refreshAccount(clerk), { skipInitialEmit: true });
+    await refreshAccount(clerk);
+    const agentId = new URL(location.href).searchParams.get("agent");
+    if (/^[0-9a-f-]{36}$/.test(agentId || "")) showAgentAccess(agentId);
+  }).catch(() => {});
 
   document.addEventListener("input", (event) => {
     if (event.target !== marketSearch()) return;

@@ -1,0 +1,9 @@
+{
+  "main": "index.js",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    "directory": "../client",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/oddjobs/agents", "/api/oddjobs/agents/*"]
+  }
+}
