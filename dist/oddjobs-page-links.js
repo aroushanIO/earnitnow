@@ -152,7 +152,7 @@ async function startClerkSignUp(provider, dialog, message) {
     const clerk = await loadClerk();
     if (clerk.isSignedIn) {
       dialog.close();
-      showStatus("Account", "You’re signed in.", { signOut: true });
+      showProfile(clerk);
       return;
     }
 
@@ -174,7 +174,7 @@ async function startClerkSignUp(provider, dialog, message) {
             showClerkForm(clerk, "continue");
           } else if (clerk.isSignedIn) {
             dialog.close();
-            showStatus("Signed in", "Your Oddjobs account is ready.");
+            finishSignIn(clerk);
           } else {
             location.assign(to);
           }
@@ -184,7 +184,7 @@ async function startClerkSignUp(provider, dialog, message) {
 
     if (dialog.open && clerk.isSignedIn) {
       dialog.close();
-      showStatus("Signed in", "Your Oddjobs account is ready.");
+      finishSignIn(clerk);
     }
     message.textContent = "";
   } catch {
@@ -310,35 +310,199 @@ function showSignup() {
   return dialog;
 }
 
-function showStatus(title, message, { signOut = false } = {}) {
+function finishSignIn(clerk) {
+  if (clerk.user && !clerk.user.unsafeMetadata?.oddjobsProfile?.username) showProfile(clerk, { onboarding: true });
+  else showStatus("Signed in", "Your Oddjobs account is ready.");
+}
+
+function showProfile(clerk, { onboarding = false } = {}) {
+  const user = clerk.user;
+  if (!user || document.querySelector("#oddjobs-profile")) return;
+
+  const profile = user.unsafeMetadata?.oddjobsProfile ?? {};
+  const dialog = document.createElement("dialog");
+  dialog.id = "oddjobs-profile";
+  dialog.setAttribute("aria-labelledby", "oddjobs-profile-title");
+  dialog.innerHTML = `
+    <button class="oddjobs-signup-close" type="button" aria-label="Close profile">×</button>
+    <h2 id="oddjobs-profile-title"></h2>
+    <form>
+      <fieldset class="oddjobs-profile-fields">
+        <div class="oddjobs-profile-photo">
+          <div class="oddjobs-profile-avatar" aria-hidden="true"><span></span><img alt="" hidden></div>
+          <label class="oddjobs-profile-field">
+            <span>Profile photo <small>(optional)</small></span>
+            <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="oddjobs-photo-hint">
+            <small id="oddjobs-photo-hint">JPG, PNG, or WebP up to 5 MB</small>
+          </label>
+        </div>
+        <label class="oddjobs-profile-field">
+          <span>Username</span>
+          <input name="username" type="text" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required aria-describedby="oddjobs-username-hint">
+          <small id="oddjobs-username-hint">3–24 letters, numbers, or underscores</small>
+        </label>
+        <div class="oddjobs-profile-names">
+          <label class="oddjobs-profile-field">
+            <span>First name</span>
+            <input name="firstName" type="text" autocomplete="given-name" maxlength="80" required>
+          </label>
+          <label class="oddjobs-profile-field">
+            <span>Last name</span>
+            <input name="lastName" type="text" autocomplete="family-name" maxlength="80">
+          </label>
+        </div>
+        <label class="oddjobs-profile-field">
+          <span>Date of birth <small>(optional)</small></span>
+          <input name="birthDate" type="date" autocomplete="bday" min="1900-01-01">
+        </label>
+      </fieldset>
+      <p class="oddjobs-profile-message" role="status"></p>
+      <div class="oddjobs-profile-actions">
+        <button class="oddjobs-signup-continue" type="submit">Save profile</button>
+        <button class="oddjobs-profile-secondary" type="button"></button>
+      </div>
+    </form>
+  `;
+
+  const form = dialog.querySelector("form");
+  const fields = dialog.querySelector("fieldset");
+  const avatar = dialog.querySelector("img");
+  const initials = dialog.querySelector(".oddjobs-profile-avatar span");
+  const close = dialog.querySelector(".oddjobs-signup-close");
+  const save = dialog.querySelector('[type="submit"]');
+  const secondary = dialog.querySelector(".oddjobs-profile-secondary");
+  const message = dialog.querySelector(".oddjobs-profile-message");
+  const { username, firstName, lastName, birthDate, photo } = form.elements;
+  let previewUrl;
+  let uploadedPhoto;
+  let busy = false;
+  const today = new Date();
+  const localDate = [today.getFullYear(), today.getMonth() + 1, today.getDate()];
+  birthDate.max = localDate.map((part) => String(part).padStart(2, "0")).join("-");
+
+  dialog.querySelector("h2").textContent = onboarding ? "Set up your Oddjobs profile" : "Your Oddjobs profile";
+  secondary.textContent = onboarding ? "Skip for now" : "Sign out";
+  username.value = profile.username ?? user.username ?? "";
+  firstName.value = profile.firstName ?? user.firstName ?? "";
+  lastName.value = profile.lastName ?? user.lastName ?? "";
+  birthDate.value = profile.birthDate ?? "";
+
+  function updateAvatar() {
+    initials.textContent = [firstName.value.trim(), lastName.value.trim()]
+      .filter(Boolean).map((name) => Array.from(name)[0]).join("").toUpperCase() || "O";
+    const existingPhoto = user.hasImage && user.imageUrl?.startsWith("https://img.clerk.com/") ? user.imageUrl : "";
+    const src = previewUrl || existingPhoto;
+    avatar.hidden = !src;
+    if (src) avatar.src = src;
+    else avatar.removeAttribute("src");
+  }
+
+  function setBusy(value) {
+    busy = value;
+    fields.disabled = value;
+    close.disabled = value;
+    secondary.disabled = value;
+    save.disabled = value;
+  }
+
+  updateAvatar();
+  avatar.addEventListener("error", () => { avatar.hidden = true; });
+  firstName.addEventListener("input", updateAvatar);
+  lastName.addEventListener("input", updateAvatar);
+  photo.addEventListener("change", () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = undefined;
+    const file = photo.files[0];
+    photo.setCustomValidity("");
+    message.textContent = "";
+    if (file) {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        photo.setCustomValidity("Choose a JPG, PNG, or WebP up to 5 MB.");
+        photo.reportValidity();
+      } else {
+        previewUrl = URL.createObjectURL(file);
+      }
+    }
+    updateAvatar();
+  });
+
+  close.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
+  dialog.addEventListener("close", () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    dialog.remove();
+  }, { once: true });
+  secondary.addEventListener("click", async () => {
+    if (onboarding) {
+      dialog.close();
+      return;
+    }
+    setBusy(true);
+    try {
+      await clerk.signOut(() => { dialog.close(); });
+      if (!clerk.isSignedIn) {
+        setAccountState("guest");
+        if (dialog.open) dialog.close();
+      }
+    } catch {
+      message.textContent = "Could not sign out. Try again.";
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy || clerk.user?.id !== user.id) return;
+    firstName.value = firstName.value.trim();
+    if (!form.reportValidity()) return;
+    const details = {
+      username: username.value,
+      firstName: firstName.value,
+      lastName: lastName.value.trim(),
+      birthDate: birthDate.value || null,
+    };
+    const file = photo.files[0];
+    setBusy(true);
+    message.textContent = "";
+    save.textContent = "Saving…";
+    try {
+      if (file && file !== uploadedPhoto) {
+        await user.setProfileImage({ file });
+        uploadedPhoto = file;
+      }
+      const unsafeMetadata = { oddjobsProfile: details };
+      if (typeof user.updateMetadata === "function") {
+        await user.updateMetadata({ unsafeMetadata });
+      } else {
+        await user.update({ unsafeMetadata: { ...user.unsafeMetadata, ...unsafeMetadata } });
+      }
+      dialog.close();
+      showStatus("Profile saved", "Your Oddjobs profile is ready.");
+    } catch {
+      message.textContent = "Could not save your profile. Try again.";
+    } finally {
+      setBusy(false);
+      save.textContent = "Save profile";
+    }
+  });
+
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function showStatus(title, message) {
   let dialog = document.querySelector("#oddjobs-status");
   if (!dialog) {
     dialog = document.createElement("dialog");
     dialog.id = "oddjobs-status";
     dialog.setAttribute("aria-labelledby", "oddjobs-status-title");
     dialog.style.cssText = "max-width: min(92vw, 25rem); border: 1px solid #ded5eb; border-radius: 12px; padding: 1.5rem; margin: auto; background: white;";
-    dialog.innerHTML = '<h2 id="oddjobs-status-title"></h2><p style="margin: .5rem 0 1rem"></p><button class="button-primary-xs oddjobs-sign-out" type="button" hidden>Sign out</button><form method="dialog"><button class="button-primary-xs">Close</button></form>';
-    const signOutButton = dialog.querySelector(".oddjobs-sign-out");
-    signOutButton.addEventListener("click", async () => {
-      signOutButton.disabled = true;
-      try {
-        const clerk = await loadClerk();
-        await clerk.signOut(() => { dialog.close(); });
-        if (!clerk.isSignedIn) {
-          setAccountState("guest");
-          if (dialog.open) dialog.close();
-        }
-      } catch {
-        dialog.querySelector("p").textContent = "Could not sign out. Try again.";
-      } finally {
-        signOutButton.disabled = false;
-      }
-    });
+    dialog.innerHTML = '<h2 id="oddjobs-status-title"></h2><p style="margin: .5rem 0 1rem"></p><form method="dialog"><button class="button-primary-xs">Close</button></form>';
     document.body.append(dialog);
   }
   dialog.querySelector("h2").textContent = title;
   dialog.querySelector("p").textContent = message;
-  dialog.querySelector(".oddjobs-sign-out").hidden = !signOut;
   if (!dialog.open) dialog.showModal();
 }
 
@@ -391,7 +555,7 @@ if (clerkQuery.get(callbackMarker) === "1") {
     const url = new URL(location.href);
     url.searchParams.delete(returnMarker);
     history.replaceState(history.state, "", url);
-    showStatus("Signed in", "Your Clerk session is active.");
+    finishSignIn(clerk);
   }).catch(() => showStatus("Sign-in unavailable", "Open Sign up to try again."));
 }
 
@@ -456,8 +620,8 @@ document.addEventListener("click", (event) => {
   if (control?.hasAttribute("data-oddjobs-signup") || /^connect wallet$/i.test(control?.textContent.trim() ?? "")) {
     if (control instanceof HTMLAnchorElement && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     stop(event);
-    accountReady.then(() => {
-      if (accountState === "signed-in") showStatus("Account", "You’re signed in.", { signOut: true });
+    accountReady.then(async () => {
+      if (accountState === "signed-in") showProfile(await loadClerk());
       else showSignup();
     });
     return;

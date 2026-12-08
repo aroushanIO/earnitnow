@@ -1,4 +1,3 @@
-#oddjobs-status .oddjobs-sign-out:not([hidden]) { margin-bottom: 10px; }
 #oddjobs-status [hidden] { display: none; }
 
 #oddjobs-status :focus-visible,
@@ -7,7 +6,8 @@
   outline-offset: 2px;
 }
 
-#oddjobs-signup {
+#oddjobs-signup,
+#oddjobs-profile {
   position: fixed;
   inset: 0;
   width: min(390px, calc(100% - 24px));
@@ -23,9 +23,12 @@
   text-align: center;
 }
 
-#oddjobs-signup::backdrop { background: #170c2b73; backdrop-filter: blur(5px); }
-#oddjobs-signup h2 { margin: 4px 26px 15px; font-size: 23px; font-weight: 650; }
-#oddjobs-signup :focus-visible { outline: 2px solid #8758d8; outline-offset: 2px; }
+#oddjobs-signup::backdrop,
+#oddjobs-profile::backdrop { background: #170c2b73; backdrop-filter: blur(5px); }
+#oddjobs-signup h2,
+#oddjobs-profile h2 { margin: 4px 26px 15px; font-size: 23px; font-weight: 650; }
+#oddjobs-signup :focus-visible,
+#oddjobs-profile :focus-visible { outline: 2px solid #8758d8; outline-offset: 2px; }
 
 .oddjobs-signup-close {
   position: absolute;
@@ -145,3 +148,60 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+#oddjobs-profile { text-align: left; }
+#oddjobs-profile h2 { margin: 0 30px 16px 0; }
+#oddjobs-profile [hidden] { display: none; }
+.oddjobs-profile-fields {
+  display: grid;
+  min-width: 0;
+  gap: 13px;
+  padding: 0;
+  border: 0;
+}
+.oddjobs-profile-photo, .oddjobs-profile-names { display: grid; align-items: start; gap: 10px; }
+.oddjobs-profile-photo { grid-template-columns: 54px minmax(0, 1fr); }
+.oddjobs-profile-names { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.oddjobs-profile-avatar {
+  position: relative;
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #e2d6eb;
+  border-radius: 50%;
+  background: #f0e8f7;
+  color: #5d3d78;
+  font-size: 17px;
+  font-weight: 700;
+}
+.oddjobs-profile-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.oddjobs-profile-field { display: grid; min-width: 0; gap: 4px; font-size: 13px; font-weight: 650; }
+.oddjobs-profile-field small { color: #64556e; font-size: 11px; font-weight: 400; }
+.oddjobs-profile-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid #e2d6eb;
+  border-radius: 7px;
+  background: #faf7fc;
+  color: #281b33;
+  font: inherit;
+  font-weight: 400;
+}
+.oddjobs-profile-field input[type="file"] { min-height: auto; padding: 4px; font-size: 11px; }
+.oddjobs-profile-field input::file-selector-button {
+  margin-right: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: #ede4f5;
+  color: #412958;
+  cursor: pointer;
+}
+.oddjobs-profile-actions { display: grid; gap: 7px; margin-top: 15px; }
+.oddjobs-profile-secondary { justify-self: center; padding: 4px 8px; color: #5d3d78; font-size: 12px; cursor: pointer; }
+.oddjobs-profile-message:empty { display: none; }
+.oddjobs-profile-message { margin-top: 8px; color: #843350; font-size: 12px; }
