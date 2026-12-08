@@ -272,3 +272,57 @@
 .oj-access-content ul { margin: 0; padding: 0; list-style: none; }
 .oj-access-content li { display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 7px 0; font-size: .82rem; color: #62516f; }
 .oj-access-content li > div { display: flex; gap: 5px; flex: none; }
+
+#oddjobs-agent .oj-agent-skill { display: flex; align-items: center; gap: 8px; }
+#oddjobs-agent .oj-agent-skill input { width: 16px; height: 16px; padding: 0; accent-color: #59357f; }
+.oj-market-card .oj-agent-test { background: #59357f; border-color: #59357f; color: white; }
+.oj-market-card .oj-agent-test:hover { background: #472962; }
+.oj-market-card > .oj-agent-test { align-self: flex-start; }
+
+#oj-agent-chat {
+  position: fixed;
+  z-index: 200;
+  right: 20px;
+  bottom: 20px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(365px, calc(100% - 24px));
+  height: min(490px, calc(100dvh - 36px));
+  overflow: hidden;
+  color: #241636;
+  background: #fff;
+  border: 1px solid #e5dced;
+  border-radius: 14px;
+  box-shadow: 0 12px 42px #25173624;
+  text-align: left;
+}
+#oj-agent-chat [hidden] { display: none !important; }
+#oj-agent-chat :focus-visible { outline: 2px solid #8050ca; outline-offset: 2px; }
+.oj-chat-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 13px 14px; border-bottom: 1px solid #eee7f1; }
+.oj-chat-heading { min-width: 0; }
+.oj-chat-heading h2 { margin: 0; font-size: 1rem; font-weight: 730; overflow-wrap: anywhere; }
+.oj-chat-heading p { margin: 2px 0 0; color: #675875; font-size: .79rem; }
+.oj-chat-close { width: 30px; height: 30px; flex: none; border: 1px solid #e5dced; border-radius: 7px; font-size: 1.2rem; cursor: pointer; }
+.oj-chat-messages { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 12px 14px; }
+.oj-chat-intro { margin: 0; color: #675875; font-size: .85rem; }
+.oj-chat-bubble { align-self: flex-start; max-width: 95%; padding: 8px 10px; border: 1px solid #eee7f1; border-radius: 9px; background: #faf8fc; overflow-wrap: anywhere; }
+.oj-chat-bubble[data-role="user"] { align-self: flex-end; background: #f2e9fa; border-color: #eee0f8; }
+.oj-chat-bubble > span { display: block; font-size: .73rem; font-weight: 700; color: #624578; }
+.oj-chat-bubble p, .oj-chat-bubble pre { white-space: pre-wrap; margin: 3px 0 0; overflow-wrap: anywhere; font-size: .86rem; line-height: 1.45; }
+.oj-chat-bubble img { display: block; width: min(100%, 260px); margin-top: 6px; border-radius: 6px; }
+.oj-chat-bubble small { display: block; margin-top: 5px; font-size: .73rem; color: #675875; }
+.oj-chat-bubble button { margin-top: 6px; }
+.oj-chat-form { padding: 10px 12px 12px; border-top: 1px solid #eee7f1; }
+.oj-chat-controls { display: flex; align-items: end; gap: 6px; }
+.oj-chat-form textarea, .oj-chat-form select { box-sizing: border-box; min-height: 36px; padding: 7px; border: 1px solid #e5dced; border-radius: 7px; background: #fff; color: #241636; font: inherit; font-size: .85rem; }
+.oj-chat-form textarea { flex: 1; min-width: 0; max-height: 110px; resize: vertical; }
+.oj-chat-send { min-height: 36px; padding: 5px 10px; border-radius: 7px; background: #59357f; color: white; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.oj-chat-send:disabled { opacity: .65; cursor: wait; }
+.oj-chat-state { margin: 0 0 6px; color: #624578; font-size: .8rem; }
+.oj-chat-state:empty { display: none; }
+.oj-chat-starter { max-width: 100%; margin-bottom: 7px; padding: 4px 7px; border: 1px solid #e5dced; border-radius: 6px; color: #624578; font-size: .79rem; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.oj-chat-mode-hint { display: block; margin-top: 5px; color: #675875; font-size: .73rem; }
+
+@media (max-width: 480px) {
+  #oj-agent-chat { right: 12px; bottom: 12px; }
+}

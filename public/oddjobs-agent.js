@@ -32,6 +32,8 @@
   let accountId;
   let accountRevision = 0;
   let accessDialog;
+  let chatPanel;
+  let chatTrigger;
   let shelf;
   let query = "";
   let oldestFirst = false;
@@ -167,6 +169,7 @@
             <div class="oj-agent-reel-window" aria-hidden="true"></div>
           </div>
           <div class="oj-agent-choices" role="group" aria-label="AI model family"></div>
+          <label class="oj-agent-skill" hidden><input type="checkbox" name="imageSkill" value="yes"><span>Image generation <small>Optional skill</small></span></label>
           <label>Exact model ID <small>Optional</small><input name="model" maxlength="120" placeholder="Leave blank to choose when you connect a runtime"></label>
           <fieldset class="oj-agent-mode">
             <legend>Setup method</legend>
@@ -257,6 +260,10 @@
       const api = form.elements.mode.value === "api";
       filesPanel.hidden = api;
       form.elements.apiKey.disabled = !provider;
+      const supportsImages = provider?.id === "openai" || provider?.id === "google";
+      form.elements.imageSkill.disabled = !supportsImages;
+      form.elements.imageSkill.closest("label").hidden = !supportsImages;
+      if (!supportsImages) form.elements.imageSkill.checked = false;
       exportLink.hidden = !provider;
       keyLink.hidden = !provider;
       secret.textContent = agent?.connected && agent.model.provider === provider?.id
@@ -342,6 +349,7 @@
       form.elements.model.value = agent.model.id ?? "";
       form.elements.mode.value = agent.setup.method === "api-key" ? "api" : "files";
       files = agent.knowledgeFiles.slice();
+      form.elements.imageSkill.checked = agent.skills?.image === true;
       provider = providers.find((option) => option.id === agent.model.provider);
       keyProvider = provider?.id;
       if (provider) {
@@ -446,6 +454,7 @@
           },
           model: { provider: provider.id, family: provider.family, id: values.model.trim() || null },
           setup: { method: api ? "api-key" : "knowledge-files", secretName: api ? provider.secret : null },
+          skills: { image: values.imageSkill === "yes" },
           knowledgeFiles: api ? [] : files,
         };
         const saved = await saveAgent(entry, values.apiKey?.trim(), savePendingKey);
@@ -475,6 +484,205 @@
 
   function marketSearch() {
     return document.querySelector('input[placeholder="Search for AI Agents"]');
+  }
+
+  function closeTest(restoreFocus = true) {
+    if (!chatPanel) return;
+    const panel = chatPanel;
+    chatPanel = undefined;
+    panel.dispatchEvent(new Event("oddjobs-close"));
+    panel.remove();
+    if (restoreFocus && chatTrigger?.isConnected) chatTrigger.focus();
+    chatTrigger = undefined;
+  }
+
+  function openTest(agent, trigger) {
+    if (!agent.keyVerified) return;
+    if (chatPanel?.dataset.agent === agent.id) {
+      chatPanel.querySelector("textarea").focus();
+      return;
+    }
+    closeTest(false);
+    chatTrigger = trigger;
+    const panel = document.createElement("section");
+    panel.id = "oj-agent-chat";
+    panel.dataset.agent = agent.id;
+    panel.setAttribute("aria-labelledby", "oj-chat-title");
+    panel.innerHTML = `
+      <header class="oj-chat-header">
+        <div class="oj-chat-heading"><h2 id="oj-chat-title"></h2><p></p></div>
+        <button class="oj-chat-close" type="button" aria-label="Close agent chat">×</button>
+      </header>
+      <div class="oj-chat-messages" role="log" aria-label="Conversation" aria-relevant="additions">
+        <p class="oj-chat-intro">Send a message to try this agent.</p>
+      </div>
+      <form class="oj-chat-form">
+        <p class="oj-chat-state" role="status"></p>
+        <button class="oj-chat-starter" type="button" hidden></button>
+        <div class="oj-chat-controls">
+          <select name="mode" aria-label="Reply type" hidden>
+            <option value="text">Text</option>
+            <option value="image">Image</option>
+          </select>
+          <textarea name="message" aria-label="Message" placeholder="Message your agent…" rows="1" maxlength="4000" required></textarea>
+          <button class="oj-chat-send" type="submit">Send</button>
+        </div>
+        <small class="oj-chat-mode-hint" hidden>Each image uses the creator’s model credits.</small>
+      </form>
+    `;
+    const messages = panel.querySelector(".oj-chat-messages");
+    const form = panel.querySelector("form");
+    const input = form.elements.message;
+    const mode = form.elements.mode;
+    const status = panel.querySelector(".oj-chat-state");
+    const send = panel.querySelector(".oj-chat-send");
+    const starter = panel.querySelector(".oj-chat-starter");
+    const hint = panel.querySelector(".oj-chat-mode-hint");
+    const model = typeof agent.model === "string" ? agent.model : agent.model.family;
+    panel.querySelector("h2").textContent = agent.name;
+    panel.querySelector(".oj-chat-heading p").textContent = (agent.access === "owner" ? "Test chat" : "Agent chat") + " · " + model;
+    mode.hidden = agent.skills?.image !== true;
+    const prompt = agent.behavior?.starterPrompt;
+    if (prompt) {
+      starter.hidden = false;
+      starter.textContent = prompt;
+      starter.addEventListener("click", () => {
+        input.value = prompt;
+        input.focus();
+      });
+    }
+    let pending;
+    let history = [];
+
+    function bubble(role, content = "") {
+      const entry = document.createElement("article");
+      entry.className = "oj-chat-bubble";
+      entry.dataset.role = role;
+      const label = document.createElement("span");
+      label.textContent = role === "user" ? "You" : agent.name;
+      entry.append(label);
+      if (content) {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = content;
+        entry.append(paragraph);
+      }
+      messages.querySelector(".oj-chat-intro")?.remove();
+      messages.append(entry);
+      messages.scrollTop = messages.scrollHeight;
+      return entry;
+    }
+
+    function offerDownload(parent, blob, filename, label) {
+      accessButton(parent, label, () => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    }
+
+    function renderReply(response, content) {
+      const entry = bubble("assistant", response.text);
+      if (response.image) {
+        const { data, mimeType } = response.image;
+        const format = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }[mimeType];
+        if (format) {
+          const image = new Image();
+          image.alt = "Image generated by " + agent.name;
+          image.src = "data:" + mimeType + ";base64," + data;
+          image.addEventListener("load", () => { messages.scrollTop = messages.scrollHeight; }, { once: true });
+          entry.append(image);
+          const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+          offerDownload(entry, new Blob([bytes], { type: mimeType }), "agent-image." + format, "Download image");
+        }
+      } else {
+        history = [...history.slice(-10), { role: "user", content }, { role: "assistant", content: response.text }];
+      }
+      if (response.jsonOutput && response.text) {
+        try {
+          const value = JSON.parse(response.text);
+          const source = JSON.stringify(value, null, 2);
+          const code = document.createElement("pre");
+          code.textContent = source;
+          entry.querySelector("p")?.remove();
+          entry.append(code);
+          offerDownload(entry, new Blob([source], { type: "application/json" }), "agent-response.json", "Download JSON");
+        } catch {
+          // Keep the original text when a provider returns prose instead of valid JSON.
+        }
+      }
+      if (response.note) {
+        const note = document.createElement("small");
+        note.textContent = response.note;
+        entry.append(note);
+      }
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    mode.addEventListener("change", () => {
+      hint.hidden = mode.value !== "image";
+      send.textContent = mode.value === "image" ? "Generate" : "Send";
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const content = input.value.trim();
+      if (!content || pending) return;
+      const kind = mode.hidden ? "text" : mode.value;
+      const userMessage = bubble("user", content);
+      input.value = "";
+      pending = new AbortController();
+      send.disabled = true;
+      mode.disabled = true;
+      input.disabled = true;
+      starter.hidden = true;
+      status.textContent = kind === "image" ? "Generating image…" : "Thinking…";
+      const context = kind === "image" ? [] : history;
+      try {
+        const result = await accountRequest("/" + agent.id + "/chat", {
+          ...sendJSON("POST", { mode: kind, messages: [...context, { role: "user", content }] }),
+          signal: pending.signal,
+        });
+        if (!panel.isConnected) return;
+        renderReply(result, content);
+        status.textContent = "";
+      } catch (error) {
+        if (!panel.isConnected) return;
+        userMessage.remove();
+        input.value = content;
+        status.textContent = error.message || "Could not get a reply. Try again.";
+      } finally {
+        pending = undefined;
+        send.disabled = false;
+        mode.disabled = false;
+        input.disabled = false;
+        if (panel.isConnected) input.focus();
+      }
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+      event.preventDefault();
+      form.requestSubmit();
+    });
+    panel.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeTest();
+    });
+    panel.addEventListener("oddjobs-close", () => pending?.abort(), { once: true });
+    panel.querySelector(".oj-chat-close").addEventListener("click", () => closeTest());
+    document.body.append(panel);
+    chatPanel = panel;
+    input.focus();
+  }
+
+  function chatButton(parent, agent, label) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "oj-market-import oj-agent-test";
+    button.textContent = label;
+    button.setAttribute("aria-label", label + " " + agent.name);
+    button.addEventListener("click", () => openTest(agent, button));
+    parent.append(button);
   }
 
   function renderAgents(activeId) {
@@ -527,6 +735,7 @@
         access.setAttribute("aria-label", "Manage access to " + agent.name);
         access.addEventListener("click", () => showAgentAccess(agent.id));
         actions.append(access);
+        if (agent.keyVerified) chatButton(actions, agent, "Test");
       }
       footer.append(info, actions);
       card.append(header, title, role, goal, footer);
@@ -542,7 +751,8 @@
       description.className = "oj-market-role";
       description.textContent = agent.model + " · " + accessLabel(agent.access);
       card.append(name, description);
-      accessButton(card, "View access", () => showAgentAccess(agent.id));
+      if (agent.access === "approved" && agent.keyVerified) chatButton(card, agent, "Chat");
+      else accessButton(card, "View access", () => showAgentAccess(agent.id));
       grid.append(card);
     }
     empty.hidden = grid.childElementCount > 0;
@@ -609,7 +819,11 @@
           content.replaceChildren();
           message.textContent = status === "available"
             ? "This agent is private. Its creator can approve your request."
-            : accessLabel(status) + (status === "approved" ? ". The agent can be used once its runtime is available." : ".");
+            : accessLabel(status) + (status === "approved" && !agent.keyVerified ? ". The creator needs to verify a model key." : ".");
+          if (status === "approved" && agent.keyVerified) accessButton(content, "Open chat", () => {
+            modal.close();
+            openTest(agent);
+          }, message);
           if (status === "available") accessButton(content, "Request access", async () => {
             const name = String(clerk.user?.fullName || clerk.user?.username || "Oddjobs member").slice(0, 80);
             const saved = await accountRequest("/" + id + "/access", sendJSON("POST", { name }));
@@ -806,6 +1020,7 @@
     sharedAgents = [];
     const revision = ++accountRevision;
     accessDialog?.close();
+    closeTest(false);
     dialog?.close();
     renderAgents();
     if (!id) return;

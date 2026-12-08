@@ -1,3 +1,5 @@
+import { ChatError, mayGenerateImages, runAgentChat } from "./agent-chat.js";
+
 const api = "/api/oddjobs/agents";
 const issuer = "https://capital-vulture-8609.clerk.accounts.dev";
 const siteOrigin = "https://oddjobs-agents.abhishekroushan2194.chatgpt.site";
@@ -107,6 +109,7 @@ function agentConfig(input, retained, uploaded) {
     },
     model: { provider: id, family: providers[id].family, id: field(input.model.id ?? "", 120) || null },
     setup: { method: input.setup?.method === "api-key" ? "api-key" : "knowledge-files" },
+    skills: { image: input.skills?.image === true && ["openai", "google"].includes(id) },
     knowledgeFiles: [...retained, ...uploaded],
   };
 }
@@ -120,7 +123,12 @@ function ownerEntry(row) {
 
 function sharedEntry(row, status) {
   const config = JSON.parse(row.configuration);
-  return { id: row.id, name: config.name, model: config.model.family, access: status };
+  const entry = { id: row.id, name: config.name, model: config.model.family, access: status };
+  if (status === "approved") {
+    entry.keyVerified = row.encrypted_key?.startsWith("v1.") ?? false;
+    entry.skills = { image: mayGenerateImages(config) };
+  }
+  return entry;
 }
 
 async function verifyAndEncrypt(env, provider, value, owner, id, allowUnverified) {
@@ -223,7 +231,7 @@ async function handleApi(request, env, ctx) {
   if (!id && request.method === "GET") {
     const list = await env.DB.batch([
       env.DB.prepare("SELECT * FROM agents WHERE owner = ? ORDER BY created_at DESC").bind(user),
-      env.DB.prepare("SELECT a.id, a.configuration, r.status FROM agent_requests r JOIN agents a ON a.id = r.agent_id WHERE r.requester = ? ORDER BY r.requested_at DESC").bind(user),
+      env.DB.prepare("SELECT a.id, a.configuration, a.encrypted_key, r.status FROM agent_requests r JOIN agents a ON a.id = r.agent_id WHERE r.requester = ? ORDER BY r.requested_at DESC").bind(user),
     ]);
     return json({ owned: list[0].results.map(ownerEntry), access: list[1].results.map((row) => sharedEntry(row, row.status)) });
   }
@@ -232,6 +240,9 @@ async function handleApi(request, env, ctx) {
   if (!action && request.method === "PUT") return storeAgent(request, env, ctx, row, id, user);
   if (!row) throw new Problem(404, "Agent not found.");
   const owner = row.owner === user;
+  if (action === "chat" && !requester && request.method === "POST") {
+    return json(await runAgentChat(request, env, row, user));
+  }
   if (!action && request.method === "GET") {
     if (owner) return json(ownerEntry(row));
     const result = await env.DB.prepare("SELECT status FROM agent_requests WHERE agent_id = ? AND requester = ?").bind(id, user).first();
@@ -271,7 +282,7 @@ export default {
     try {
       return await handleApi(request, env, ctx);
     } catch (error) {
-      if (error instanceof Problem) return json({ error: error.message, canSaveUnverified: error.canSaveUnverified }, error.status);
+      if (error instanceof Problem || error instanceof ChatError) return json({ error: error.message, canSaveUnverified: error.canSaveUnverified }, error.status);
       console.error("Oddjobs agent API operation failed", {
         method: request.method,
         databaseError: /D1_ERROR|SQLITE/.test(error?.message || ""),
