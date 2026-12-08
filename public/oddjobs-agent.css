@@ -69,7 +69,7 @@
 
 .oj-agent-progress {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   margin: 0;
   padding: 13px 24px 0;
@@ -171,6 +171,38 @@
 .oj-agent-file-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; background: #f3edf8; font-size: .79rem; }
 .oj-agent-file-list span { overflow-wrap: anywhere; }
 .oj-agent-file-list button { flex: none; color: #613a8a; font-weight: 650; text-decoration: underline; cursor: pointer; }
+
+.oj-agent-skill-options, .oj-agent-custom-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.oj-agent-skill-options button, .oj-agent-custom-skills li, .oj-agent-add-skill {
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid #e5d8f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #4f3470;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.oj-agent-skill-options button, .oj-agent-custom-skills button, .oj-agent-add-skill { cursor: pointer; }
+.oj-agent-skill-options button:hover, .oj-agent-add-skill:hover { background: #f6effc; }
+.oj-agent-skill-options [aria-pressed="true"], .oj-agent-custom-skills li {
+  border-color: #b58cdd;
+  background: #eee2ff;
+  color: #3d2362;
+}
+.oj-agent-custom-skill { display: flex; gap: 7px; margin-top: 4px; }
+.oj-agent-custom-skill input { min-width: 0; flex: 1; }
+.oj-agent-custom-skills li { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.oj-agent-custom-skills button { flex: none; min-width: 26px; min-height: 24px; font-size: 1.06rem; }
+.oj-agent-skill-status { color: var(--oj-agent-muted); font-size: .8rem; }
+.oj-agent-skill-status:empty { margin: 0; }
 
 .oj-agent-error { margin: 7px 0 0; color: #93254f; font-size: .85rem; }
 .oj-agent-error:empty { display: none; }

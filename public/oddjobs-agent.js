@@ -19,7 +19,9 @@
       exportLabel: "Export from Gemini",
     },
   ];
-  const steps = ["Basics", "Behavior", "Model & data"];
+  const steps = ["Basics", "Behavior", "Skills", "Model & data"];
+  const skillPresets = ["UI Design", "UX Review", "Research", "Copywriting", "Data Analysis", "Code Review", "Visual Design", "Project Planning"];
+  const maxSpecialties = 16;
   const fileTypes = /\.(pdf|txt|md|json|csv)$/i;
   const byteLimit = 20 * 1024 * 1024;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -163,6 +165,21 @@
           <label>Boundaries <small>Optional</small><textarea name="boundaries" maxlength="2500" rows="2" placeholder="Tasks to avoid, limits to respect, or actions that need approval."></textarea></label>
           <label>Starter prompt <small>Optional</small><input name="starter" maxlength="300" placeholder="e.g. Find the top competitors and cite your sources."></label>
         </section>
+        <section class="oj-agent-step" aria-labelledby="oj-agent-skills" hidden>
+          <h3 id="oj-agent-skills" tabindex="-1">What skills should it use?</h3>
+          <p class="oj-agent-hint">Pick specialties to guide the agent’s work, or add your own.</p>
+          <div class="oj-agent-skill-options" role="group" aria-label="Suggested skills"></div>
+          <div>
+            <label for="oj-agent-custom-skill">Add a custom skill</label>
+            <div class="oj-agent-custom-skill">
+              <input id="oj-agent-custom-skill" name="customSkill" maxlength="40" placeholder="e.g. Design system audits">
+              <button type="button" class="oj-agent-add-skill">Add</button>
+            </div>
+          </div>
+          <ul class="oj-agent-custom-skills" aria-label="Custom skills" hidden></ul>
+          <p class="oj-agent-skill-status" role="status"></p>
+          <p class="oj-agent-hint">Set up image generation under Model &amp; data.</p>
+        </section>
         <section class="oj-agent-step" aria-labelledby="oj-agent-model" hidden>
           <h3 id="oj-agent-model" tabindex="-1">Choose a model and a setup method</h3>
           <div class="oj-agent-reel">
@@ -225,6 +242,82 @@
     let roll;
     let busy = false;
     let files = [];
+    const specialties = new Set((agent?.skills?.specialties ?? []).map((name) =>
+      skillPresets.find((preset) => preset.toLowerCase() === name.toLowerCase()) ?? name
+    ));
+    const skillOptions = dialog.querySelector(".oj-agent-skill-options");
+    const customSkills = dialog.querySelector(".oj-agent-custom-skills");
+    const skillStatus = dialog.querySelector(".oj-agent-skill-status");
+    const customSkillInput = form.elements.customSkill;
+
+    function updateSkills() {
+      for (const button of skillOptions.querySelectorAll("button")) {
+        button.setAttribute("aria-pressed", String(specialties.has(button.textContent)));
+      }
+      customSkills.replaceChildren();
+      for (const skill of specialties) {
+        if (skillPresets.includes(skill)) continue;
+        const item = document.createElement("li");
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", "Remove " + skill);
+        remove.addEventListener("click", () => {
+          specialties.delete(skill);
+          updateSkills();
+          skillStatus.textContent = skill + " removed.";
+          customSkillInput.focus();
+        });
+        item.append(skill, remove);
+        customSkills.append(item);
+      }
+      customSkills.hidden = !customSkills.childElementCount;
+      skillStatus.textContent = specialties.size ? specialties.size + " selected" : "";
+    }
+
+    function addCustomSkill() {
+      const name = customSkillInput.value.trim().replace(/\s+/g, " ");
+      if (!name) return true;
+      if ([...specialties].some((skill) => skill.toLowerCase() === name.toLowerCase())) {
+        skillStatus.textContent = name + " is already selected.";
+        return false;
+      }
+      if (specialties.size >= maxSpecialties) {
+        skillStatus.textContent = "Choose up to " + maxSpecialties + " skills.";
+        return false;
+      }
+      const preset = skillPresets.find((skill) => skill.toLowerCase() === name.toLowerCase());
+      specialties.add(preset ?? name);
+      customSkillInput.value = "";
+      updateSkills();
+      return true;
+    }
+
+    for (const skill of skillPresets) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = skill;
+      button.addEventListener("click", () => {
+        if (specialties.has(skill)) specialties.delete(skill);
+        else if (specialties.size < maxSpecialties) specialties.add(skill);
+        else {
+          skillStatus.textContent = "Choose up to " + maxSpecialties + " skills.";
+          return;
+        }
+        updateSkills();
+      });
+      skillOptions.append(button);
+    }
+    updateSkills();
+    dialog.querySelector(".oj-agent-add-skill").addEventListener("click", () => {
+      addCustomSkill();
+      customSkillInput.focus();
+    });
+    customSkillInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      addCustomSkill();
+    });
 
     for (const label of steps) {
       const item = document.createElement("li");
@@ -388,7 +481,12 @@
       }
     });
     next.addEventListener("click", () => {
-      if (validateStep(step)) showStep(step + 1);
+      if (!validateStep(step)) return;
+      if (panels[step].contains(customSkillInput) && !addCustomSkill()) {
+        customSkillInput.focus();
+        return;
+      }
+      showStep(step + 1);
     });
     back.addEventListener("click", () => showStep(step - 1));
     close.addEventListener("click", () => { if (!busy) dialog.close(); });
@@ -454,7 +552,7 @@
           },
           model: { provider: provider.id, family: provider.family, id: values.model.trim() || null },
           setup: { method: api ? "api-key" : "knowledge-files", secretName: api ? provider.secret : null },
-          skills: { image: values.imageSkill === "yes" },
+          skills: { image: values.imageSkill === "yes", specialties: [...specialties] },
           knowledgeFiles: api ? [] : files,
         };
         const saved = await saveAgent(entry, values.apiKey?.trim(), savePendingKey);

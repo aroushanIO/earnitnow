@@ -93,7 +93,20 @@ function field(value, max, required = false) {
   return value.trim();
 }
 
-function agentConfig(input, retained, uploaded) {
+function specialtySkills(input) {
+  if (!Array.isArray(input) || input.length > 16) {
+    throw new Problem(400, "Choose up to 16 skills.");
+  }
+  const skills = new Map();
+  for (const value of input) {
+    const name = field(value, 40, true).replace(/\s+/g, " ");
+    const key = name.toLowerCase();
+    if (!skills.has(key)) skills.set(key, name);
+  }
+  return [...skills.values()];
+}
+
+function agentConfig(input, retained, uploaded, previous) {
   const id = input.model?.provider;
   if (!Object.hasOwn(providers, id)) throw new Problem(400, "Choose a model provider.");
   const behavior = input.behavior ?? {};
@@ -111,7 +124,10 @@ function agentConfig(input, retained, uploaded) {
     },
     model: { provider: id, family: providers[id].family, id: field(input.model.id ?? "", 120) || null },
     setup: { method: input.setup?.method === "api-key" ? "api-key" : "knowledge-files" },
-    skills: { image: input.skills?.image === true && ["openai", "google"].includes(id) },
+    skills: {
+      image: input.skills?.image === true && ["openai", "google"].includes(id),
+      specialties: specialtySkills(input.skills?.specialties ?? previous?.skills?.specialties ?? []),
+    },
     knowledgeFiles: [...retained, ...uploaded],
   };
 }
@@ -176,7 +192,8 @@ async function storeAgent(request, env, ctx, row, id, user) {
   }
 
   if (row && input.revision !== row.revision) throw new Problem(409, "This agent changed. Reopen it and try again.");
-  const oldFiles = row ? JSON.parse(row.configuration).knowledgeFiles : [];
+  const previous = row ? JSON.parse(row.configuration) : null;
+  const oldFiles = previous?.knowledgeFiles ?? [];
   const retainedIds = Array.isArray(input.retainedFiles) ? new Set(input.retainedFiles) : new Set();
   const retained = oldFiles.filter((file) => retainedIds.has(file.id));
   const uploads = form.getAll("files");
@@ -187,7 +204,7 @@ async function storeAgent(request, env, ctx, row, id, user) {
     throw new Problem(413, "Use up to 40 files and 20 MB total.");
   }
   const uploaded = uploads.map((file) => ({ id: crypto.randomUUID(), name: file.name, size: file.size, type: file.type }));
-  const config = agentConfig(input, retained, uploaded);
+  const config = agentConfig(input, retained, uploaded, previous);
   let encrypted = row?.provider === config.model.provider ? row.encrypted_key : null;
   const rawKey = form.get("apiKey");
   if (rawKey !== null) {
