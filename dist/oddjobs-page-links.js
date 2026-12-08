@@ -2,8 +2,14 @@ const pages = new Set(["/", "/about", "/search", "/sona", "/research", "/staking
 const pagePath = location.pathname.replace(/\/$/, "") || "/";
 const unavailable = "#feature-unavailable";
 const walletAction = /^(trade|stake|unstake|governance)$/i;
+const providers = [
+  { name: "Google", logo: "google" },
+  { name: "X", logo: "x" },
+  { name: "MetaMask", logo: "metamask" },
+  { name: "Email" },
+  { name: "GitHub", logo: "github" },
+];
 const clerkDomain = "capital-vulture-8609.clerk.accounts.dev";
-const clerkSignUp = "https://capital-vulture-8609.accounts.dev/sign-up";
 const clerkAccount = "https://capital-vulture-8609.accounts.dev/user";
 const returnMarker = "oddjobs_sign_in";
 let clerkReady;
@@ -52,8 +58,7 @@ const signupControl = "a[href], button";
 function decorateSignup(control) {
   if (!control.hasAttribute("data-oddjobs-signup") && !/^connect wallet$/i.test(control.textContent.trim())) return;
   control.dataset.oddjobsSignup = "true";
-  if (accountState === "signed-in") control.setAttribute("aria-haspopup", "dialog");
-  else control.removeAttribute("aria-haspopup");
+  control.setAttribute("aria-haspopup", "dialog");
   if (accountState === "checking") control.setAttribute("aria-busy", "true");
   else control.removeAttribute("aria-busy");
 
@@ -64,13 +69,6 @@ function decorateSignup(control) {
     if (updated !== text.data) text.data = updated;
   }
   control.querySelectorAll('img[alt]:not([alt=""])').forEach((image) => { image.alt = ""; });
-
-  if (control instanceof HTMLAnchorElement && accountState !== "checking") {
-    const target = accountState === "guest" ? new URL(clerkSignUp) : new URL(clerkAccount);
-    if (accountState === "guest") target.searchParams.set("redirect_url", clerkReturnUrl());
-    if (control.href !== target.href) control.href = target.href;
-    control.referrerPolicy = "origin";
-  }
 }
 
 function setAccountState(state) {
@@ -79,13 +77,13 @@ function setAccountState(state) {
   document.querySelectorAll("[data-oddjobs-signup]").forEach(decorateSignup);
 }
 
-async function openAccountOrSignUp() {
+async function startClerkSignUp() {
   if (openingSignUp) return;
   openingSignUp = true;
   try {
-    await accountReady;
     const clerk = await loadClerk();
     if (clerk.isSignedIn) {
+      document.querySelector("#oddjobs-signup")?.close();
       showStatus("Account", "You’re signed in.", clerkAccount);
       return;
     }
@@ -95,10 +93,124 @@ async function openAccountOrSignUp() {
       signUpForceRedirectUrl: redirectUrl,
     });
   } catch {
-    showStatus("Sign-up unavailable", "Try opening Sign up again.");
+    const message = document.querySelector("#oddjobs-signup .oddjobs-reel-message");
+    if (message) message.textContent = "Could not open Clerk. Try again.";
+    else showStatus("Sign-up unavailable", "Try opening Sign up again.");
   } finally {
     openingSignUp = false;
   }
+}
+
+function reelSymbol(provider) {
+  const symbol = document.createElement("span");
+  symbol.className = "oddjobs-reel-symbol";
+  if (!provider) {
+    symbol.textContent = "—";
+    return symbol;
+  }
+
+  if (provider.logo) {
+    const image = new Image(32, 32);
+    image.alt = "";
+    image.src = "/auth-logos/" + provider.logo + ".png";
+    symbol.append(image);
+  } else {
+    const envelope = document.createElement("span");
+    envelope.className = "oddjobs-email-mark";
+    envelope.setAttribute("aria-hidden", "true");
+    envelope.textContent = "✉";
+    symbol.append(envelope);
+  }
+  const label = document.createElement("span");
+  label.textContent = provider.name;
+  symbol.append(label);
+  return symbol;
+}
+
+function showSignup() {
+  let dialog = document.querySelector("#oddjobs-signup");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "oddjobs-signup";
+    dialog.setAttribute("aria-labelledby", "oddjobs-signup-title");
+    dialog.innerHTML = `
+      <form method="dialog"><button class="oddjobs-signup-close" aria-label="Close sign-up">×</button></form>
+      <h2 id="oddjobs-signup-title">Sign up for Oddjobs</h2>
+      <div class="oddjobs-reel-cabinet"><div class="oddjobs-reel-window" aria-hidden="true"></div></div>
+      <div class="oddjobs-provider-choices" role="group" aria-label="Choose one sign-up method"></div>
+      <button class="oddjobs-signup-continue" type="button" disabled>Choose a method</button>
+      <p class="oddjobs-reel-message" role="status"></p>
+    `;
+
+    const reel = dialog.querySelector(".oddjobs-reel-window");
+    const cabinet = dialog.querySelector(".oddjobs-reel-cabinet");
+    const choices = dialog.querySelector(".oddjobs-provider-choices");
+    const proceed = dialog.querySelector(".oddjobs-signup-continue");
+    const message = dialog.querySelector(".oddjobs-reel-message");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let selected;
+    let roll;
+    reel.append(reelSymbol());
+
+    function settle(provider) {
+      reel.replaceChildren(reelSymbol(provider));
+      cabinet.dataset.state = "selected";
+      proceed.textContent = "Continue with " + provider.name;
+      proceed.disabled = false;
+    }
+
+    const buttons = providers.map((provider) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "oddjobs-provider-choice";
+      button.setAttribute("aria-pressed", "false");
+      button.append(reelSymbol(provider));
+      button.addEventListener("click", async () => {
+        if (openingSignUp) return;
+        selected = provider;
+        for (const option of buttons) option.setAttribute("aria-pressed", String(option === button));
+        roll?.cancel();
+        message.textContent = "";
+
+        if (reduceMotion.matches || typeof reel.animate !== "function") {
+          settle(provider);
+          return;
+        }
+
+        cabinet.dataset.state = "rolling";
+        proceed.disabled = true;
+        proceed.textContent = "Rolling…";
+        const track = document.createElement("div");
+        track.className = "oddjobs-reel-strip";
+        for (const option of [...providers, ...providers, provider]) track.append(reelSymbol(option));
+        reel.replaceChildren(track);
+        const distance = track.firstElementChild.offsetHeight * (track.childElementCount - 1);
+        const currentRoll = track.animate(
+          [{ transform: "translateY(0)" }, { transform: "translateY(-" + distance + "px)" }],
+          { duration: 510, easing: "cubic-bezier(.15,.65,.22,1)", fill: "forwards" },
+        );
+        roll = currentRoll;
+        try {
+          await currentRoll.finished;
+        } catch {
+          return;
+        }
+        if (roll === currentRoll) settle(provider);
+      });
+      choices.append(button);
+      return button;
+    });
+
+    proceed.addEventListener("click", async () => {
+      if (!selected || proceed.disabled) return;
+      proceed.disabled = true;
+      await startClerkSignUp();
+      proceed.disabled = false;
+    });
+
+    document.body.append(dialog);
+  }
+  if (!dialog.open) dialog.showModal();
 }
 
 function showStatus(title, message, accountUrl) {
@@ -197,7 +309,10 @@ document.addEventListener("click", (event) => {
   if (control?.hasAttribute("data-oddjobs-signup") || /^connect wallet$/i.test(control?.textContent.trim() ?? "")) {
     if (control instanceof HTMLAnchorElement && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     stop(event);
-    openAccountOrSignUp();
+    accountReady.then(() => {
+      if (accountState === "signed-in") showStatus("Account", "You’re signed in.", clerkAccount);
+      else showSignup();
+    });
     return;
   }
   const button = event.target.closest("button");
