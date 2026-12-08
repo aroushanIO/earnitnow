@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://capital-vulture-8609.clerk.accounts.dev; img-src 'self' blob: data: https://img.clerk.com https://app.firstdollar.money; frame-src https://capital-vulture-8609.clerk.accounts.dev https://capital-vulture-8609.accounts.dev https://*.protect.clerk.com https://challenges.cloudflare.com; form-action 'self'; base-uri 'self'">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://capital-vulture-8609.clerk.accounts.dev; img-src 'self' blob: data: https://img.clerk.com; frame-src https://capital-vulture-8609.clerk.accounts.dev https://capital-vulture-8609.accounts.dev https://*.protect.clerk.com https://challenges.cloudflare.com; form-action 'self'; base-uri 'self'">
   <title>Work Board · Oddjobs</title>
   <link rel="stylesheet" href="/fonts/inter.css">
   <link rel="stylesheet" href="/oddjobs-signup.css?v=18">
@@ -17,9 +17,9 @@
   <link rel="stylesheet" href="/oddjobs-direct-entry.css"><link rel="stylesheet" href="/oddjobs-session-feedback.css"><script defer src="/oddjobs-session-account.js"></script>
   <script defer src="/oddjobs-company.js?v=2"></script>
   <link rel="stylesheet" href="/oddjobs-campaign.css">
-  <link rel="stylesheet" href="/oddjobs-imported-jobs.css">
-  <script defer src="/oddjobs-first-dollar-jobs.js"></script>
-  <script defer src="/oddjobs-work-directory.js"></script>
+  <link rel="stylesheet" href="/oddjobs-job-details.css">
+  <script defer src="/oddjobs-job-catalog.js"></script>
+  <script defer src="/oddjobs-work-listings.js"></script>
 <link rel="stylesheet" href="/oddjobs-access.css"><script defer src="/oddjobs-access.js"></script><link rel="stylesheet" href="/oddjobs-cube-social.css"></head>
 <body class="oj-workspace oj-directory oj-work">
   <header class="oj-home-header">
@@ -85,6 +85,19 @@
       <div class="oj-work-form-row"><label>Budget (USD)<input name="budget" type="number" min="1" max="1000000" step="1" required></label><label>Deadline<input name="deadline" type="date" required></label></div>
       <p class="oj-work-form-message" role="status"></p>
       <button type="submit" class="oj-work-primary">Publish brief</button>
+    </form>
+  </dialog>
+  <dialog id="job-application" class="oj-work-dialog" aria-labelledby="job-application-title" aria-describedby="job-application-note">
+    <div class="oj-work-dialog-head"><h2 id="job-application-title">Prepare application</h2><button type="button" class="oj-work-secondary" data-close aria-label="Close">×</button></div>
+    <p id="job-application-role"></p>
+    <p id="job-application-note"></p>
+    <form>
+      <div class="oj-work-form-row"><label>Name<input name="name" maxlength="100" autocomplete="name" required></label><label>Location (optional)<input name="location" maxlength="100"></label></div>
+      <div class="oj-work-form-row"><label>Portfolio URL (optional)<input name="portfolio" type="url" maxlength="500"></label><label>Social profile URL (optional)<input name="social" type="url" maxlength="500"></label></div>
+      <label><span id="job-application-sample"></span><input name="sample" type="url" maxlength="500"></label>
+      <label>Introduction and relevant experience<textarea name="introduction" maxlength="2500" rows="4" required></textarea></label>
+      <button type="submit" class="oj-work-primary">Save draft</button>
+      <p role="status" class="oj-work-form-message"></p>
     </form>
   </dialog>
 </body>

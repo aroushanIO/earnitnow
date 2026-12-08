@@ -119,8 +119,8 @@
     title.append(link(item.title, listingUrl(item.id)));
     const footer = node("div", "oj-work-card-foot");
     const count = item.submissions === 1 ? "1 submission" : item.submissions + " submissions";
-    if (item.source) {
-      footer.append(node("span", "", item.location + " · " + item.arrangement), node("span", "oj-directory-badge", "First Dollar"));
+    if (item.kind === "job") {
+      footer.append(node("span", "", item.location + " · " + item.arrangement), node("span", "oj-directory-badge", "Imported job"));
     } else {
       footer.append(pill(item), node("span", "", item.example ? "Example" : item.mine ? "Your listing" : count),
         node("span", "oj-directory-badge", categories[item.category]));
@@ -131,7 +131,7 @@
 
   function renderBoard() {
     const isJobs = skills.kind === "job";
-    const source = isJobs ? firstDollarJobs : [...records, ...firstDollarJobs, ...(examplesOn ? examples : [])];
+    const source = isJobs ? oddjobsJobCatalog : [...records, ...oddjobsJobCatalog, ...(examplesOn ? examples : [])];
     document.querySelector(".oj-directory-chips").hidden = isJobs;
     examplesButton.hidden = isJobs;
     const options = new Map(source.flatMap((item) => item.skills.map((name) => [name.toLowerCase(), name])));
@@ -152,46 +152,137 @@
     document.querySelector("#work-results-heading").textContent = skills.kind === "radar" ? "Radar Room" : skills.kind === "project" ? "Projects" : skills.kind === "bounty" ? "Bounties" : isJobs ? "Jobs" : "Explore campaigns";
     examplesButton.textContent = examplesOn ? "Hide sample campaigns" : "Show sample campaigns";
     examplesButton.setAttribute("aria-pressed", String(examplesOn));
-    summary.textContent = isJobs ? "Listings from First Dollar. Check the original post for availability." : !ready ? "Loading work…" : loadError || (signedIn ? filtered.length + (filtered.length === 1 ? " listing" : " listings") : "Sign in to see live listings.");
+    summary.textContent = isJobs ? filtered.length + (filtered.length === 1 ? " job listing" : " job listings") : !ready ? "Loading work…" : loadError || (signedIn ? filtered.length + (filtered.length === 1 ? " listing" : " listings") : "Sign in to see live listings.");
     results.replaceChildren(...filtered.map(card));
     if (!filtered.length && ready) {
-      const empty = node("div", "oj-work-panel oj-work-empty", examplesOn || records.length ? "No listings match your filters." : signedIn && !loadError ? "No live listings yet. Post a brief to get things started." : "");
+      const empty = node("div", "oj-work-panel oj-work-empty", isJobs || examplesOn || records.length ? "No listings match your filters." : signedIn && !loadError ? "No live listings yet. Post a brief to get things started." : "");
       if (!empty.textContent) return;
       results.append(empty);
     }
   }
 
-  function renderSourceJob(item) {
+  const application = document.querySelector("#job-application");
+  const applicationForm = application.querySelector("form");
+  const applicationStatus = application.querySelector("[role=status]");
+
+  async function openApplication(item, button) {
+    button.disabled = true;
+    try {
+      const clerk = await restoreAccount();
+      if (!button.isConnected) return;
+      const userId = clerk?.user?.id;
+      const key = userId ? "oddjobs:job-draft:" + userId + ":" + item.id : "";
+      applicationForm.reset();
+      applicationStatus.textContent = "";
+      application.querySelector("#job-application-role").textContent = item.title + " · " + item.publisher;
+      application.querySelector("#job-application-sample").textContent = item.sampleLabel + " (optional)";
+      application.querySelector("#job-application-note").textContent = key
+        ? "Save this draft in this browser tab for your own use. Oddjobs doesn’t send it to the employer."
+        : "This is a local draft. Sign in to save it in this browser tab.";
+      applicationForm.querySelector("[type=submit]").disabled = !key;
+      try {
+        const saved = key ? JSON.parse(sessionStorage.getItem(key) || "{}") : {};
+        for (const field of applicationForm.querySelectorAll("[name]")) {
+          if (typeof saved[field.name] === "string") field.value = saved[field.name];
+        }
+      } catch {
+        applicationStatus.textContent = "The previous draft couldn’t be loaded.";
+      }
+      applicationForm.onsubmit = (event) => {
+        event.preventDefault();
+        if (!key || clerk.user?.id !== userId) return;
+        try {
+          sessionStorage.setItem(key, JSON.stringify(Object.fromEntries(new FormData(applicationForm))));
+          applicationStatus.textContent = "Draft saved in this tab.";
+        } catch {
+          applicationStatus.textContent = "Browser storage is unavailable. Your draft is still open.";
+        }
+      };
+      application.showModal();
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  application.querySelector("[data-close]").addEventListener("click", () => application.close());
+  application.addEventListener("close", () => {
+    applicationForm.onsubmit = null;
+    applicationForm.reset();
+  });
+
+  function renderJob(item) {
+    const meta = [["Location", item.location], ["Work type", item.arrangement], ["Experience", item.experience]];
     const cover = node("div", "oj-work-cover");
     cover.dataset.art = "campaigns";
-    cover.append(link("Back to jobs", "/work/?type=job", "oj-directory-secondary"));
-    const columns = node("div", "oj-work-detail-layout");
-    const main = node("div", "oj-work-detail-main");
+    const share = node("button", "oj-directory-secondary", "Copy link");
+    share.type = "button";
+    share.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(new URL(listingUrl(item.id), location.origin).href);
+        share.textContent = "Link copied";
+      } catch {
+        share.textContent = "Copy from address bar";
+      }
+    });
+    cover.append(link("Back to jobs", "/work/?type=job", "oj-directory-secondary"), share);
+
+    const layout = node("div", "oj-job-layout");
+    const header = node("header", "oj-job-header");
+    const identity = node("div", "oj-job-identity");
     const heading = node("h1", "oj-work-detail-title", item.title);
     heading.tabIndex = -1;
-    const brief = node("section", "oj-work-panel");
-    brief.append(node("h2", "", "Role overview"), node("p", "oj-work-prose", item.brief),
-      node("h2", "", "Application materials"), node("p", "", item.application));
-    main.append(publisherMark(item), node("p", "", item.publisher + " · Originally listed on First Dollar"), heading, brief);
+    const chips = node("ul", "oj-job-facts");
+    for (const [label, value] of meta) {
+      const chip = node("li");
+      chip.append(node("span", "", label), node("strong", "", value));
+      chips.append(chip);
+    }
+    identity.append(publisherMark(item), node("p", "oj-job-company", item.publisher), heading, chips);
+    const actions = node("div", "oj-job-actions");
+    const action = node("button", "oj-directory-primary", "Prepare application");
+    action.type = "button";
+    action.setAttribute("aria-haspopup", "dialog");
+    action.addEventListener("click", () => openApplication(item, action));
+    actions.append(action, node("small", "", "Saved as a draft"));
+    header.append(identity, actions);
 
-    const sidebar = node("aside", "oj-work-detail-sidebar");
-    const facts = node("section", "oj-work-panel");
-    const details = node("dl", "oj-work-detail-meta");
-    for (const [label, value] of [["Location", item.location], ["Work type", item.arrangement], ["Experience", item.experience]]) {
+    const columns = node("div", "oj-job-columns");
+    const narrative = node("article", "oj-work-panel oj-job-narrative");
+    const sections = [
+      ["Company overview", item.company],
+      ["About the role", item.overview],
+      ["Responsibilities", item.responsibilities],
+      ["Requirements", item.requirements],
+      ["Compensation", item.salary + " listed." + (item.compensation ? " " + item.compensation : "")],
+      ["Application materials", item.application],
+    ];
+    for (const [label, content] of sections) {
+      const section = node("section");
+      section.append(node("h2", "", label));
+      if (Array.isArray(content)) {
+        const list = node("ul");
+        list.append(...content.map((entry) => node("li", "", entry)));
+        section.append(list);
+      } else {
+        section.append(node("p", "", content));
+      }
+      narrative.append(section);
+    }
+
+    const sidebar = node("aside", "oj-work-panel oj-job-sidebar");
+    const facts = node("dl", "oj-work-detail-meta");
+    for (const [label, value] of meta) {
       const row = node("div");
       row.append(node("dt", "", label), node("dd", "", value));
-      details.append(row);
+      facts.append(row);
     }
     const required = node("div", "oj-work-side-skills");
-    required.append(node("p", "oj-work-details-caption", "Skills"), tags(item.skills, false));
-    const action = link("View on First Dollar", item.source, "oj-directory-primary");
-    action.target = "_blank";
-    action.rel = "noopener noreferrer";
-    facts.append(node("p", "oj-work-details-caption", "Listed compensation"), node("p", "oj-work-details-budget", item.salary),
-      details, required, node("p", "oj-work-details-caption", "Check the original post for current details and availability."), action);
-    sidebar.append(facts);
-    columns.append(main, sidebar);
-    detail.replaceChildren(cover, columns);
+    required.append(node("h2", "", "Skills"), tags(item.skills, false));
+    sidebar.append(node("h2", "", "Listed compensation"), node("p", "oj-work-details-budget", item.salary),
+      facts, required, node("p", "oj-job-attribution", "Imported listing · Availability unconfirmed"));
+    columns.append(narrative, sidebar);
+    layout.append(header, columns);
+    detail.replaceChildren(cover, layout);
     heading.focus({ preventScroll: true });
   }
 
@@ -315,9 +406,9 @@
       return;
     }
     detail.replaceChildren(link("Back to campaigns", listingUrl(), "oj-directory-secondary"));
-    const sourceJob = firstDollarJobs.find((item) => item.id === id);
+    const sourceJob = oddjobsJobCatalog.find((item) => item.id === id);
     if (sourceJob) {
-      renderSourceJob(sourceJob);
+      renderJob(sourceJob);
       return;
     }
     if (isExample(id)) {
