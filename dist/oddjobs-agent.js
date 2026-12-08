@@ -1,7 +1,4 @@
 (() => {
-  const launcher = document.querySelector("#oddjobs-create-agent");
-  if (!launcher) return;
-
   const providers = [
     {
       id: "openai", name: "OpenAI", family: "GPT", icon: "/auth-logos/chatgpt.png",
@@ -391,5 +388,32 @@
     dialog.showModal();
   }
 
-  launcher.addEventListener("click", openWizard);
+  function labelLauncher() {
+    const label = Array.from(document.querySelectorAll("div.cursor-pointer")).find(
+      (element) => !element.childElementCount && element.textContent.trim() === "Create Agent"
+    );
+    if (!label) return;
+    const launcher = label.parentElement;
+    if (launcher.hasAttribute("data-oddjobs-create-agent")) return;
+    launcher.dataset.oddjobsCreateAgent = "";
+    launcher.setAttribute("role", "button");
+    launcher.setAttribute("tabindex", "0");
+    launcher.setAttribute("aria-label", "Create Agent");
+    launcher.setAttribute("aria-haspopup", "dialog");
+  }
+
+  labelLauncher();
+  new MutationObserver(labelLauncher).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest("[data-oddjobs-create-agent]")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openWizard();
+  }, { capture: true });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    if (!(event.target instanceof Element) || !event.target.matches("[data-oddjobs-create-agent]")) return;
+    event.preventDefault();
+    openWizard();
+  });
 })();
