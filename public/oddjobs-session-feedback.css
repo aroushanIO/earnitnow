@@ -1,0 +1,40 @@
+#oddjobs-session-notice {
+  position: fixed;
+  z-index: 300;
+  inset: auto auto max(20px, env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 13px 8px 9px;
+  border: 1px solid #e7d9f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #39254b;
+  box-shadow: 0 6px 24px #2f154825;
+  font: 650 13px/1.3 Inter, system-ui, sans-serif;
+  pointer-events: none;
+}
+#oddjobs-session-notice:empty {
+  opacity: 0;
+}
+#oddjobs-session-notice > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #eee3f7;
+  color: #563981;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #oddjobs-session-notice:not(:empty) {
+    animation: oddjobs-session-arrive .18s ease-out;
+  }
+}
+@keyframes oddjobs-session-arrive {
+  from { opacity: 0; transform: translate(-50%, 5px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
