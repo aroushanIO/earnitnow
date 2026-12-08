@@ -1,0 +1,15 @@
+.oj-market #oj-market-agents { max-width: none; margin-top: 12px; }
+.oj-market .oj-market-heading { justify-content: flex-end; margin-bottom: 8px; }
+.oj-market .oj-market-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.oj-market .oj-market-card { padding: 13px; border: 1px solid var(--oj-line); border-radius: var(--oj-radius); box-shadow: none; }
+.oj-market .oj-market-card-header { align-items: flex-start; }
+.oj-market .oj-market-card-header .oj-agent-symbol { min-height: 43px; padding-inline: 8px; }
+.oj-market .oj-market-card h3 { margin-top: 8px; font-size: 1.04rem; font-weight: 650; }
+.oj-market .oj-market-role { color: var(--oj-muted); font-weight: 500; }
+.oj-market .oj-market-goal { margin: 5px 0 9px; }
+.oj-market .oj-market-card-footer { border-color: var(--oj-line); }
+.oj-market .oj-market-card .oj-agent-test { background: var(--oj-accent); border-color: var(--oj-accent); }
+.oj-market .oj-market-skilled { display: flex; gap: 5px; flex-wrap: wrap; list-style: none; margin: 0 0 9px; padding: 0; }
+.oj-market .oj-market-card button.oj-directory-badge { border: 0; font-family: inherit; cursor: pointer; }
+.oj-market .oj-market-card button.oj-directory-badge:hover { background: #e7d8f4; }
+@media (max-width: 570px) { .oj-market .oj-market-grid { grid-template-columns: 1fr; } }

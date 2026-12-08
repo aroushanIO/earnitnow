@@ -38,6 +38,8 @@
   let chatTrigger;
   let shelf;
   let query = "";
+  let scope = "";
+  let family = "";
   let oldestFirst = false;
 
   function openDatabase() {
@@ -558,6 +560,12 @@
         const saved = await saveAgent(entry, values.apiKey?.trim(), savePendingKey);
         form.elements.apiKey.value = "";
         query = "";
+        scope = "";
+        family = "";
+        document.querySelector("#agent-provider").value = "";
+        for (const button of document.querySelectorAll("[data-agent-scope]")) {
+          button.setAttribute("aria-pressed", String(button.dataset.agentScope === ""));
+        }
         const search = marketSearch();
         if (search) search.value = "";
         renderAgents(saved.id);
@@ -581,7 +589,7 @@
   }
 
   function marketSearch() {
-    return document.querySelector('input[placeholder="Search for AI Agents"]');
+    return document.querySelector("#agent-search");
   }
 
   function closeTest(restoreFocus = true) {
@@ -789,12 +797,15 @@
     const empty = shelf.querySelector(".oj-market-empty");
     const list = [...agents, ...localDrafts.filter((draft) => !agents.some((agent) => agent.id === draft.id))];
     const matches = list.filter((agent) =>
-      [agent.name, agent.role, agent.goal, agent.model.family].some((value) => value.toLowerCase().includes(query))
+      scope !== "shared" && (!family || agent.model.family === family)
+      && [agent.name, agent.role, agent.goal, agent.model.family, ...(agent.skills?.specialties ?? [])]
+        .some((value) => value.toLowerCase().includes(query))
     ).sort((a, b) => oldestFirst ? a.createdAt - b.createdAt : b.createdAt - a.createdAt);
 
     grid.replaceChildren();
     empty.hidden = matches.length > 0;
-    empty.textContent = list.length ? "No agents match your search." : "Create an agent to see it here.";
+    empty.textContent = query || family ? "No agents match these filters."
+      : scope === "shared" ? "Agents shared with you will appear here." : "Create an agent to see it here.";
     for (const agent of matches) {
       const card = document.createElement("article");
       card.className = "oj-market-card";
@@ -836,11 +847,35 @@
         if (agent.keyVerified) chatButton(actions, agent, "Test");
       }
       footer.append(info, actions);
-      card.append(header, title, role, goal, footer);
+      card.append(header, title, role, goal);
+      if (agent.skills?.specialties?.length) {
+        const tags = document.createElement("ul");
+        tags.className = "oj-market-skilled";
+        tags.setAttribute("aria-label", "Agent skills");
+        for (const name of agent.skills.specialties.slice(0, 6)) {
+          const item = document.createElement("li");
+          const tag = document.createElement("button");
+          tag.type = "button";
+          tag.className = "oj-directory-badge";
+          tag.textContent = name;
+          tag.setAttribute("aria-label", "Search agents for " + name);
+          tag.addEventListener("click", () => {
+            const search = marketSearch();
+            search.value = name;
+            query = name.toLowerCase();
+            search.focus();
+            renderAgents();
+          });
+          item.append(tag);
+          tags.append(item);
+        }
+        card.append(tags);
+      }
+      card.append(footer);
       grid.append(card);
     }
     for (const agent of sharedAgents) {
-      if (!agent.name.toLowerCase().includes(query)) continue;
+      if (scope === "owned" || (family && family !== agent.model) || ![agent.name, agent.model].some((value) => value.toLowerCase().includes(query))) continue;
       const card = document.createElement("article");
       card.className = "oj-market-card";
       const name = document.createElement("h3");
@@ -1037,11 +1072,10 @@
   function createShelf() {
     const section = document.createElement("section");
     section.id = "oj-market-agents";
-    section.setAttribute("aria-labelledby", "oj-market-title");
+    section.setAttribute("aria-label", "Agent listings");
     section.innerHTML = `
       <div class="oj-market-heading">
-        <div><h2 id="oj-market-title">Your agents</h2></div>
-        <button class="oj-market-import" type="button">Import a previous draft</button>
+        <button class="oj-market-import" type="button">Import draft</button>
         <input type="file" aria-label="Import an Oddjobs draft" accept=".json,application/json" hidden>
       </div>
       <p class="oj-market-message" role="status"></p>
@@ -1071,40 +1105,9 @@
     return section;
   }
 
-  function mountMarket() {
-    const label = Array.from(document.querySelectorAll("div.cursor-pointer")).find(
-      (element) => !element.childElementCount && element.textContent.trim() === "Create Agent"
-    );
-    const search = marketSearch();
-    if (!label || !search) return;
-    const launcher = label.parentElement;
-    if (!launcher.hasAttribute("data-oddjobs-create-agent")) {
-      launcher.dataset.oddjobsCreateAgent = "";
-      launcher.setAttribute("role", "button");
-      launcher.setAttribute("tabindex", "0");
-      launcher.setAttribute("aria-label", "Create Agent");
-      launcher.setAttribute("aria-haspopup", "dialog");
-    }
-
-    let toolbar = launcher.parentElement;
-    while (toolbar && !toolbar.contains(search)) toolbar = toolbar.parentElement;
-    if (!toolbar) return;
-
-    if (!shelf) {
-      shelf = createShelf();
-      renderAgents();
-    }
-    if (toolbar.nextElementSibling !== shelf) toolbar.after(shelf);
-    const existingResults = shelf.nextElementSibling;
-    if (existingResults?.matches('div[class*="max-w-[1024px]"]')) existingResults.dataset.ojMarketOriginalResults = "";
-    const originalEmpty = Array.from(toolbar.parentElement.children).find((element) =>
-      element !== shelf && element.textContent.trim() === "No agents found"
-    );
-    if (originalEmpty) originalEmpty.dataset.ojMarketOriginalResults = "";
-  }
-
-  mountMarket();
-  new MutationObserver(mountMarket).observe(document.body, { childList: true, subtree: true });
+  shelf = createShelf();
+  document.querySelector("#agent-results").append(shelf);
+  renderAgents();
   agentStore("readonly", (store) => store.getAll()).then((stored) => {
     localDrafts = stored;
     renderAgents();
@@ -1146,29 +1149,25 @@
     if (/^[0-9a-f-]{36}$/.test(agentId || "")) showAgentAccess(agentId);
   });
 
-  document.addEventListener("input", (event) => {
-    if (event.target !== marketSearch()) return;
+  marketSearch().addEventListener("input", (event) => {
     query = event.target.value.trim().toLowerCase();
     renderAgents();
   });
-  document.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) return;
-    if (event.target.closest("[data-oddjobs-create-agent]")) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      openWizard();
-      return;
-    }
-    const choice = event.target.closest("div.cursor-pointer")?.textContent.trim();
-    if (choice === "Latest" || choice === "Oldest") {
-      oldestFirst = choice === "Oldest";
-      renderAgents();
-    }
-  }, { capture: true });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    if (!(event.target instanceof Element) || !event.target.matches("[data-oddjobs-create-agent]")) return;
-    event.preventDefault();
-    openWizard();
+  document.querySelector("[data-oddjobs-create-agent]").addEventListener("click", () => openWizard());
+  document.querySelector("#agent-order").addEventListener("change", (event) => {
+    oldestFirst = event.target.value === "oldest";
+    renderAgents();
   });
+  document.querySelector("#agent-provider").addEventListener("change", (event) => {
+    family = event.target.value;
+    renderAgents();
+  });
+  const scopeButtons = [...document.querySelectorAll("[data-agent-scope]")];
+  for (const button of scopeButtons) {
+    button.addEventListener("click", () => {
+      scope = button.dataset.agentScope;
+      for (const other of scopeButtons) other.setAttribute("aria-pressed", String(other === button));
+      renderAgents();
+    });
+  }
 })();

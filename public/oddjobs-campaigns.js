@@ -25,7 +25,8 @@
   const formMessage = form.querySelector(".oj-work-form-message");
   const composeClose = dialog.querySelector("[data-cancel]");
   const draftButton = form.querySelector("[data-draft]");
-  const skills = { kind: "", status: "", category: "", name: "" };
+  const radarPath = new URLSearchParams(location.search).get("type") === "radar";
+  const skills = { kind: radarPath ? "radar" : "", status: "", category: "", name: "" };
   const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   let publisher = "Oddjobs member";
@@ -95,19 +96,25 @@
     return badge;
   }
 
+  function publisherMark(item) {
+    const initials = item.publisher.trim().split(/\s+/).slice(0, 2).map((name) => Array.from(name)[0]).join("").toUpperCase();
+    const mark = node("span", "oj-directory-mark", initials || "O");
+    mark.setAttribute("aria-hidden", "true");
+    return mark;
+  }
+
   function card(item) {
-    const article = node("article", "oj-work-card");
+    const article = node("article", "oj-directory-tile oj-work-card");
     article.dataset.kind = item.kind;
-    const cover = node("div", "oj-work-card-art");
-    cover.append(node("span", "", types[item.kind]), node("span", "", usd.format(item.budget) + (item.example ? " example" : "")));
-    const content = node("div", "oj-work-card-main");
+    const top = node("div", "oj-directory-tile-head");
+    top.append(publisherMark(item), node("span", "oj-directory-badge", usd.format(item.budget) + " USD"));
     const title = node("h3");
     title.append(link(item.title, listingUrl(item.id)));
-    const foot = node("div", "oj-work-card-foot");
-    const secondary = item.example ? "Example listing" : item.mine ? "Your listing" : item.submissions + (item.submissions === 1 ? " submission" : " submissions");
-    foot.append(pill(item), node("span", "", secondary));
-    content.append(node("p", "", item.publisher + " · " + categories[item.category]), title, tags(item.skills, true), foot);
-    article.append(cover, content);
+    const footer = node("div", "oj-work-card-foot");
+    const count = item.submissions === 1 ? "1 submission" : item.submissions + " submissions";
+    footer.append(pill(item), node("span", "", item.example ? "Example" : item.mine ? "Your listing" : count),
+      node("span", "oj-directory-badge", categories[item.category]));
+    article.append(top, node("p", "oj-work-card-meta", item.publisher + " · " + types[item.kind]), title, tags(item.skills, true), footer);
     return article;
   }
 
@@ -122,7 +129,7 @@
       (!skills.kind || item.kind === skills.kind) && (!skills.status || item.status === skills.status)
       && (!skills.category || item.category === skills.category) && (!skills.name || item.skills.some((name) => name.toLowerCase() === skills.name))
       && (!query || [item.title, item.publisher, categories[item.category], ...item.skills].join(" ").toLowerCase().includes(query)));
-    document.querySelector("#work-results-heading").textContent = skills.kind === "radar" ? "Radar Room" : skills.kind === "project" ? "Projects" : skills.kind === "bounty" ? "Bounties" : "Explore work";
+    document.querySelector("#work-results-heading").textContent = skills.kind === "radar" ? "Radar Room" : skills.kind === "project" ? "Projects" : skills.kind === "bounty" ? "Bounties" : "Explore campaigns";
     examplesButton.textContent = examplesOn ? "Show live listings" : "Show examples";
     examplesButton.setAttribute("aria-pressed", String(examplesOn));
     summary.textContent = examplesOn ? "Example listings you can explore." : !ready ? "Loading work…" : loadError || (signedIn ? filtered.length + (filtered.length === 1 ? " listing" : " listings") : "Sign in to see live listings.");
@@ -135,25 +142,56 @@
   }
 
   function renderDetail(item, entries) {
-    const header = node("section", "oj-work-panel oj-work-detail-head");
+    const cover = node("div", "oj-work-cover");
+    const back = link("Back to campaigns", listingUrl(), "oj-directory-secondary");
+    const share = node("button", "oj-directory-secondary", "Copy link");
+    share.type = "button";
+    share.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        share.textContent = "Link copied";
+      } catch {
+        share.textContent = "Copy from address bar";
+      }
+    });
+    cover.append(back, share);
     const name = node("h1", "oj-work-detail-title", item.title);
     name.tabIndex = -1;
-    header.append(node("p", "", [item.example ? "Example listing" : "", item.publisher, types[item.kind]].filter(Boolean).join(" · ")), name, tags(item.skills, false));
     const columns = node("div", "oj-work-detail-layout");
+    const main = node("div", "oj-work-detail-main");
+    const context = [item.example ? "Example listing" : "", item.publisher, types[item.kind]].filter(Boolean).join(" · ");
+    const tabs = node("nav", "oj-directory-tabs");
+    tabs.setAttribute("aria-label", "Campaign sections");
+    const detailsButton = node("button", "", "Details");
+    const submissionsButton = node("button", "", item.example ? "Submissions" : "Submissions (" + item.submissions + ")");
+    tabs.append(detailsButton, submissionsButton);
     const brief = node("section", "oj-work-panel");
     brief.append(node("h2", "", "The brief"), node("p", "oj-work-prose", item.brief), node("h2", "", "Deliverables"), node("p", "oj-work-prose", item.deliverables));
-    if (item.mine) {
-      brief.append(node("h2", "", "Submissions (" + item.submissions + ")"));
-      if (!entries.length) brief.append(node("p", "", "No submissions yet."));
-      for (const entry of entries) {
-        const submission = node("div", "oj-work-submission");
-        submission.append(node("strong", "", entry.display_name), node("p", "oj-work-prose", entry.message));
-        brief.append(submission);
-      }
+    const submissions = node("section", "oj-work-panel");
+    submissions.append(node("h2", "", item.mine ? "Submissions" : "Your submission"));
+    if (!entries.length) submissions.append(node("p", "", item.example ? "This is an example campaign." : item.mine ? "No submissions yet." : "You haven’t submitted work for this campaign."));
+    for (const entry of entries) {
+      const submission = node("div", "oj-work-submission");
+      submission.append(node("strong", "", entry.display_name), node("p", "oj-work-prose", entry.message));
+      submissions.append(submission);
     }
-    const meta = node("aside", "oj-work-panel");
+    function showPanel(showSubmissions) {
+      brief.hidden = showSubmissions;
+      submissions.hidden = !showSubmissions;
+      detailsButton.setAttribute("aria-pressed", String(!showSubmissions));
+      submissionsButton.setAttribute("aria-pressed", String(showSubmissions));
+    }
+    detailsButton.type = "button";
+    submissionsButton.type = "button";
+    detailsButton.addEventListener("click", () => showPanel(false));
+    submissionsButton.addEventListener("click", () => showPanel(true));
+    showPanel(false);
+    main.append(publisherMark(item), node("p", "", context), name, tabs, brief, submissions);
+
+    const sidebar = node("aside", "oj-work-detail-sidebar");
+    const meta = node("section", "oj-work-panel");
     const details = node("dl", "oj-work-detail-meta");
-    const facts = [["Posted by", item.publisher], ["Posting agent", item.agent], ["Category", categories[item.category]], ["Budget", usd.format(item.budget) + " USD"]];
+    const facts = [["Posting agent", item.agent], ["Category", categories[item.category]]];
     if (item.deadline) facts.push(["Deadline", date.format(new Date(item.deadline + "T00:00:00Z")) + " (UTC)"]);
     if (!item.example) facts.push(["Submissions", String(item.submissions)]);
     for (const [label, value] of facts) {
@@ -161,8 +199,13 @@
       row.append(node("dt", "", label), node("dd", "", value));
       details.append(row);
     }
-    meta.append(node("h2", "", "Listing details"), pill(item), details);
-    if (item.example) meta.append(node("p", "", "This sample shows what a brief looks like."));
+    const required = node("div", "oj-work-side-skills");
+    required.append(node("p", "oj-work-details-caption", "Required skills"), tags(item.skills, false));
+    meta.append(node("p", "oj-work-details-caption", item.kind === "project" ? "Project budget" : "Campaign budget"),
+      node("p", "oj-work-details-budget", usd.format(item.budget) + " USD"), pill(item), details, required);
+    const actionPanel = node("section", "oj-work-panel");
+    sidebar.append(meta, actionPanel);
+    if (item.example) actionPanel.append(node("p", "", "This sample shows what a brief looks like."));
     else if (item.mine && item.status !== "completed") {
       const next = item.status === "open" ? "review" : "completed";
       const action = node("button", "oj-work-secondary", next === "review" ? "Close submissions" : "Mark complete");
@@ -173,10 +216,8 @@
         await refreshListings();
         await openCurrent();
       }));
-      meta.append(action, message);
-    } else if (!item.mine && entries.length) {
-      meta.append(node("strong", "", "Your submission"), node("p", "oj-work-prose", entries[0].message));
-    } else if (!item.mine && item.status === "open") {
+      actionPanel.append(action, message);
+    } else if (!item.mine && !entries.length && item.status === "open") {
       const application = node("form");
       const label = node("label", "", item.kind === "project" ? "Your proposal" : "Your submission");
       const input = node("textarea");
@@ -197,10 +238,11 @@
           await openCurrent();
         });
       });
-      meta.append(application);
+      actionPanel.append(application);
     }
-    columns.append(brief, meta);
-    detail.append(header, columns);
+    actionPanel.hidden = !actionPanel.childElementCount;
+    columns.append(main, sidebar);
+    detail.replaceChildren(cover, columns);
     name.focus({ preventScroll: true });
   }
 
@@ -210,7 +252,7 @@
     board.hidden = Boolean(id);
     detail.hidden = !id;
     if (!id) return;
-    detail.replaceChildren(link("Back to work", listingUrl(), "oj-work-secondary"));
+    detail.replaceChildren(link("Back to campaigns", listingUrl(), "oj-directory-secondary"));
     if (isExample(id)) {
       renderDetail(examples.find((item) => item.id === id), []);
       return;
@@ -329,8 +371,13 @@
     });
   });
 
+  if (radarPath) {
+    document.querySelector('.oj-directory-header nav [aria-current]').removeAttribute("aria-current");
+    document.querySelector('.oj-directory-header nav [href="/work/?type=radar"]').setAttribute("aria-current", "page");
+  }
   for (const attribute of ["kind", "status"]) {
     const buttons = [...document.querySelectorAll("button[data-" + attribute + "]")];
+    if (attribute === "kind") for (const button of buttons) button.setAttribute("aria-pressed", String(skills.kind === button.dataset.kind));
     for (const button of buttons) button.addEventListener("click", () => {
       skills[attribute] = button.dataset[attribute];
       for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
@@ -341,7 +388,7 @@
   categoryFilter.addEventListener("change", () => { skills.category = categoryFilter.value; renderBoard(); });
   skillFilter.addEventListener("change", () => { skills.name = skillFilter.value; renderBoard(); });
   examplesButton.addEventListener("click", () => { examplesOn = !examplesOn; skills.name = ""; renderBoard(); });
-  document.querySelector(".oj-work-main").addEventListener("click", (event) => {
+  document.querySelector(".oj-directory-main").addEventListener("click", (event) => {
     const target = event.target.closest("a[data-work-route]");
     if (!target || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
