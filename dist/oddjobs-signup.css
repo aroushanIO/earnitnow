@@ -240,3 +240,6 @@
 
 .oddjobs-email-mark { color: #59346e; font-size: 26px; line-height: 29px; }
 .oddjobs-provider-choice .oddjobs-email-mark { font-size: 18px; line-height: 19px; }
+
+#oddjobs-status .oddjobs-manage-account:not([hidden]) { margin-bottom: 10px; }
+#oddjobs-status [hidden] { display: none; }

@@ -11,8 +11,10 @@ const providers = [
 ];
 const clerkDomain = "capital-vulture-8609.clerk.accounts.dev";
 const clerkSignUp = "https://capital-vulture-8609.accounts.dev/sign-up";
+const clerkAccount = "https://capital-vulture-8609.accounts.dev/user";
 const returnMarker = "oddjobs_sign_in";
 let clerkReady;
+let accountState = "checking";
 
 function loadClerkScript(path, publishableKey) {
   return new Promise((resolve, reject) => {
@@ -54,14 +56,25 @@ function clerkReturnUrl() {
 const signupControl = "a[href], button";
 
 function decorateSignup(control) {
-  if (!/^connect wallet$/i.test(control.textContent.trim())) return;
+  if (!control.hasAttribute("data-oddjobs-signup") && !/^connect wallet$/i.test(control.textContent.trim())) return;
   control.dataset.oddjobsSignup = "true";
   control.setAttribute("aria-haspopup", "dialog");
+  if (accountState === "checking") control.setAttribute("aria-busy", "true");
+  else control.removeAttribute("aria-busy");
+
+  const label = accountState === "guest" ? "Sign up" : "Account";
   const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-    if (/connect wallet/i.test(text.data)) text.data = text.data.replace(/connect wallet/i, "Sign up");
+    const updated = text.data.replace(/^(\s*)(?:connect wallet|sign up|account)(\s*)$/i, "$1" + label + "$2");
+    if (updated !== text.data) text.data = updated;
   }
-  control.querySelectorAll("img").forEach((image) => { image.alt = ""; });
+  control.querySelectorAll('img[alt]:not([alt=""])').forEach((image) => { image.alt = ""; });
+}
+
+function setAccountState(state) {
+  if (accountState === state) return;
+  accountState = state;
+  document.querySelectorAll("[data-oddjobs-signup]").forEach(decorateSignup);
 }
 
 function showSignup() {
@@ -256,18 +269,22 @@ function showSignup() {
   if (!dialog.open) dialog.showModal();
 }
 
-function showStatus(title, message) {
+function showStatus(title, message, accountUrl) {
   let dialog = document.querySelector("#oddjobs-status");
   if (!dialog) {
     dialog = document.createElement("dialog");
     dialog.id = "oddjobs-status";
     dialog.setAttribute("aria-labelledby", "oddjobs-status-title");
     dialog.style.cssText = "max-width: min(92vw, 25rem); border: 1px solid #ded5eb; border-radius: 12px; padding: 1.5rem; margin: auto; background: white;";
-    dialog.innerHTML = '<h2 id="oddjobs-status-title"></h2><p style="margin: .5rem 0 1rem"></p><form method="dialog"><button class="button-primary-xs">Close</button></form>';
+    dialog.innerHTML = '<h2 id="oddjobs-status-title"></h2><p style="margin: .5rem 0 1rem"></p><a class="button-primary-xs oddjobs-manage-account" hidden>Manage account</a><form method="dialog"><button class="button-primary-xs">Close</button></form>';
     document.body.append(dialog);
   }
   dialog.querySelector("h2").textContent = title;
   dialog.querySelector("p").textContent = message;
+  const accountLink = dialog.querySelector(".oddjobs-manage-account");
+  accountLink.hidden = !accountUrl;
+  if (accountUrl) accountLink.href = accountUrl;
+  else accountLink.removeAttribute("href");
   if (!dialog.open) dialog.showModal();
 }
 
@@ -311,6 +328,13 @@ function rewriteLink(link) {
 
 document.querySelectorAll("a[href]").forEach(rewriteLink);
 document.querySelectorAll(signupControl).forEach(decorateSignup);
+
+const accountReady = loadClerk().then((clerk) => {
+  const updateAccount = () => setAccountState(clerk.isSignedIn ? "signed-in" : "guest");
+  updateAccount();
+  clerk.addListener(updateAccount, { skipInitialEmit: true });
+}).catch(() => setAccountState("guest"));
+
 new MutationObserver((records) => {
   for (const record of records) {
     if (record.type === "attributes") {
@@ -342,7 +366,13 @@ document.addEventListener("click", (event) => {
   const control = event.target.closest(signupControl);
   if (control?.hasAttribute("data-oddjobs-signup") || /^connect wallet$/i.test(control?.textContent.trim() ?? "")) {
     stop(event);
-    showSignup();
+    accountReady.then(() => {
+      if (accountState === "signed-in") {
+        showStatus("Account", "You’re signed in.", clerkAccount);
+      } else {
+        showSignup();
+      }
+    });
     return;
   }
   const button = event.target.closest("button");
