@@ -31,103 +31,141 @@ function showSignup() {
     dialog.setAttribute("aria-labelledby", "oddjobs-signup-title");
     dialog.innerHTML = `
       <form method="dialog"><button class="oddjobs-signup-close" aria-label="Close sign-up options">×</button></form>
-      <h2 id="oddjobs-signup-title">Sign up for Oddjobs</h2>
-      <div class="oddjobs-provider-picker" role="group" aria-label="Sign-up providers">
-        <button type="button" class="oddjobs-provider-side" data-step="-1">
-          <span class="oddjobs-provider-tile"><img alt="" width="30" height="30"></span>
-          <span class="oddjobs-provider-name"></span>
-        </button>
-        <div class="oddjobs-provider-current" aria-live="polite" aria-atomic="true">
-          <span class="oddjobs-provider-tile"><img alt="" width="52" height="52"></span>
-          <span class="oddjobs-provider-name"></span>
-        </div>
-        <button type="button" class="oddjobs-provider-side" data-step="1">
-          <span class="oddjobs-provider-tile"><img alt="" width="30" height="30"></span>
-          <span class="oddjobs-provider-name"></span>
-        </button>
+      <h2 id="oddjobs-signup-title">Choose your sign-in</h2>
+      <div class="oddjobs-reel-cabinet">
+        <div class="oddjobs-reels" role="group" aria-label="Sign-in slots"></div>
+        <p class="oddjobs-reel-status" aria-live="polite"></p>
       </div>
-      <a class="oddjobs-signup-continue" aria-describedby="oddjobs-signup-help"></a>
-      <p class="oddjobs-signup-help" id="oddjobs-signup-help"></p>
+      <div class="oddjobs-provider-choices" role="group" aria-label="Choose a sign-in provider"></div>
+      <button class="oddjobs-reel-submit" type="button" disabled>Submit</button>
+      <a class="oddjobs-signup-continue" hidden></a>
     `;
 
-    const picker = dialog.querySelector(".oddjobs-provider-picker");
-    const previous = picker.firstElementChild;
-    const current = picker.querySelector(".oddjobs-provider-current");
-    const next = picker.lastElementChild;
+    const cabinet = dialog.querySelector(".oddjobs-reel-cabinet");
+    const reels = dialog.querySelector(".oddjobs-reels");
+    const choices = dialog.querySelector(".oddjobs-provider-choices");
+    const status = dialog.querySelector(".oddjobs-reel-status");
+    const submit = dialog.querySelector(".oddjobs-reel-submit");
     const continueLink = dialog.querySelector(".oddjobs-signup-continue");
-    const help = dialog.querySelector(".oddjobs-signup-help");
-    let index = 0;
-    let touchStart = null;
-    let lastSwipe = -Infinity;
-    let animation;
+    const picks = [null, null, null];
+    let active = 0;
+    let state = "choosing";
 
-    function providerAt(offset) {
-      return providers[(index + offset + providers.length) % providers.length];
-    }
-
-    function renderTile(tile, provider) {
-      tile.dataset.provider = provider.logo;
-      tile.querySelector("img").src = "/auth-logos/" + provider.logo + ".png";
-      tile.querySelector(".oddjobs-provider-name").textContent = provider.name;
-      if (tile instanceof HTMLButtonElement) {
-        tile.setAttribute("aria-label", "Choose " + provider.name);
+    function providerTile(provider) {
+      const tile = document.createElement("span");
+      tile.className = "oddjobs-reel-symbol";
+      if (provider) {
+        const logo = new Image(42, 42);
+        logo.alt = "";
+        logo.src = "/auth-logos/" + provider.logo + ".png";
+        const label = document.createElement("span");
+        label.textContent = provider.name;
+        tile.append(logo, label);
+      } else {
+        tile.textContent = "＋";
+        tile.classList.add("oddjobs-reel-empty");
       }
+      return tile;
     }
 
-    function update(step = 0) {
-      index = (index + step + providers.length) % providers.length;
-      const selected = providerAt(0);
-      renderTile(previous, providerAt(-1));
-      renderTile(current, selected);
-      renderTile(next, providerAt(1));
+    const slots = picks.map((_, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "oddjobs-reel-slot";
+      button.innerHTML = '<span class="oddjobs-reel-label">Slot ' + (index + 1) + '</span><span class="oddjobs-reel-window" aria-hidden="true"></span>';
+      button.addEventListener("click", () => {
+        active = index;
+        state = "choosing";
+        render();
+      });
+      reels.append(button);
+      return button;
+    });
+
+    const options = providers.map((provider) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "oddjobs-provider-choice";
+      button.append(providerTile(provider));
+      button.addEventListener("click", () => {
+        picks[active] = provider;
+        active = picks.indexOf(null);
+        render();
+        if (active < 0) submit.focus();
+        else slots[active].focus();
+      });
+      choices.append(button);
+      return { button, provider };
+    });
+
+    function render() {
+      const spinning = state === "spinning";
+      const settled = state === "settled";
+      cabinet.dataset.state = state;
+      slots.forEach((button, index) => {
+        const pick = picks[index];
+        button.setAttribute("aria-label", "Slot " + (index + 1) + (pick ? ": " + pick.name : ": empty"));
+        button.setAttribute("aria-pressed", String(index === active && state === "choosing"));
+        button.disabled = spinning;
+        if (!spinning) button.querySelector(".oddjobs-reel-window").replaceChildren(providerTile(pick));
+      });
+      for (const { button, provider } of options) {
+        const assignedSlot = picks.indexOf(provider);
+        button.disabled = state !== "choosing" || active < 0 || (assignedSlot >= 0 && assignedSlot !== active);
+        button.setAttribute("aria-pressed", String(picks[active] === provider));
+      }
+      submit.hidden = settled;
+      submit.disabled = spinning || picks.includes(null);
+      submit.textContent = spinning ? "Spinning…" : "Submit";
+      continueLink.hidden = !settled;
+      if (spinning) status.textContent = "Spinning";
+      else if (settled) status.textContent = "Preview complete · One sign-in follows";
+      else status.textContent = active < 0 ? "Ready to spin" : "Choose slot " + (active + 1);
+    }
+
+    function spinSlot(button, index) {
+      const reel = button.querySelector(".oddjobs-reel-window");
+      const track = document.createElement("span");
+      track.className = "oddjobs-reel-strip";
+      const cycles = 3 + index;
+      for (let step = 0; step < providers.length * cycles; step++) {
+        track.append(providerTile(providers[(step + index) % providers.length]));
+      }
+      track.append(providerTile(picks[index]));
+      reel.replaceChildren(track);
+      const distance = reel.clientHeight * (track.childElementCount - 1);
+      return track.animate(
+        [{ transform: "translateY(0)" }, { transform: "translateY(-" + distance + "px)" }],
+        { duration: 760 + index * 310, easing: "cubic-bezier(.15,.63,.21,1)", fill: "forwards" },
+      ).finished;
+    }
+
+    submit.addEventListener("click", async () => {
+      if (state !== "choosing" || picks.includes(null)) return;
+      state = "spinning";
+      render();
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        await Promise.allSettled(slots.map(spinSlot));
+      }
+      const selected = picks[0];
       continueLink.textContent = "Continue with " + selected.name;
       if (selected.native) {
         continueLink.href = "/signin-with-chatgpt?" + new URLSearchParams({ return_to: location.pathname });
         continueLink.target = "_top";
         continueLink.removeAttribute("referrerpolicy");
-        help.textContent = "Opens ChatGPT sign-in.";
       } else {
         const portal = new URL(clerkSignUp);
         if (hostedSignIn) portal.searchParams.set("redirect_url", location.origin + location.pathname);
         continueLink.href = portal.href;
         continueLink.removeAttribute("target");
         continueLink.referrerPolicy = "origin";
-        help.textContent = "Select " + selected.name + " on the Clerk sign-up screen.";
       }
-
-      if (step && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        animation?.cancel();
-        animation = current.animate(
-          [{ opacity: 0.45, transform: "translateX(" + step * 13 + "px)" }, { opacity: 1, transform: "translateX(0)" }],
-          { duration: 190, easing: "ease-out" },
-        );
-      }
-    }
-
-    picker.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-step]");
-      if (button && performance.now() - lastSwipe > 350) update(Number(button.dataset.step));
+      state = "settled";
+      render();
+      if (dialog.open) continueLink.focus();
     });
-    dialog.addEventListener("keydown", (event) => {
-      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-      event.preventDefault();
-      update(event.key === "ArrowRight" ? 1 : -1);
-    });
-    picker.addEventListener("touchstart", (event) => {
-      touchStart = event.touches.length === 1 ? event.touches[0] : null;
-    }, { passive: true });
-    picker.addEventListener("touchend", (event) => {
-      if (!touchStart || !event.changedTouches.length) return;
-      const touch = event.changedTouches[0];
-      const distance = touch.clientX - touchStart.clientX;
-      const vertical = touch.clientY - touchStart.clientY;
-      touchStart = null;
-      if (Math.abs(distance) < 40 || Math.abs(distance) < Math.abs(vertical)) return;
-      lastSwipe = performance.now();
-      update(distance < 0 ? 1 : -1);
-    }, { passive: true });
 
-    update();
+    render();
     document.body.append(dialog);
   }
   if (!dialog.open) dialog.showModal();
