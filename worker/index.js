@@ -13,9 +13,10 @@ const pinnedSigningKeys = [{"use":"sig","kty":"RSA","kid":"ins_3NBKk3kKSdco0mUDt
 let jwks;
 
 class Problem extends Error {
-  constructor(status, message) {
+  constructor(status, message, canSaveUnverified = false) {
     super(message);
     this.status = status;
+    this.canSaveUnverified = canSaveUnverified;
   }
 }
 
@@ -113,7 +114,7 @@ function agentConfig(input, retained, uploaded) {
 function ownerEntry(row) {
   return {
     ...JSON.parse(row.configuration), id: row.id, createdAt: row.created_at,
-    connected: Boolean(row.encrypted_key), revision: row.revision, access: "owner",
+    connected: Boolean(row.encrypted_key), keyVerified: row.encrypted_key?.startsWith("v1.") ?? false, revision: row.revision, access: "owner",
   };
 }
 
@@ -122,27 +123,30 @@ function sharedEntry(row, status) {
   return { id: row.id, name: config.name, model: config.model.family, access: status };
 }
 
-async function verifyAndEncrypt(env, provider, value, owner, id) {
+async function verifyAndEncrypt(env, provider, value, owner, id, allowUnverified) {
   const master = typeof env.ODDJOBS_KEY_ENCRYPTION === "string" ? bytes(env.ODDJOBS_KEY_ENCRYPTION) : new Uint8Array();
   if (master.length !== 32) throw new Problem(503, "API key setup is temporarily unavailable.");
   const remote = providers[provider];
   let response;
   try {
-    response = await fetch(remote.url, { headers: remote.headers(value), redirect: "error", signal: AbortSignal.timeout(12000) });
-    if (response.body) await response.body.cancel();
+    response = await fetch(remote.url, { headers: remote.headers(value), redirect: "manual", signal: AbortSignal.timeout(12000) });
   } catch {
-    throw new Problem(502, "Could not reach the model provider. Try again.");
+    if (!allowUnverified) throw new Problem(502, "Could not reach the model provider. You can save the key and verify it later.", true);
   }
-  if (response.status === 401 || response.status === 403 || response.status === 400) {
+  if (response?.body) await response.body.cancel().catch(() => {});
+  if ([400, 401, 403].includes(response?.status)) {
     throw new Problem(400, "The provider could not verify this API key. Check its permissions and try again.");
   }
-  if (!response.ok) throw new Problem(502, "The provider could not check your API key. Try again shortly.");
+  const verified = response?.ok === true;
+  if (!verified && !allowUnverified) {
+    throw new Problem(502, "The provider did not confirm your key. You can save the key and verify it later.", true);
+  }
   const key = await crypto.subtle.importKey("raw", master, "AES-GCM", false, ["encrypt"]);
   const nonce = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: nonce, additionalData: text.encode([owner, id, provider].join(":")) }, key, text.encode(value)
   );
-  return "v1." + string64(nonce) + "." + string64(new Uint8Array(encrypted));
+  return (verified ? "v1." : "pending-v1.") + string64(nonce) + "." + string64(new Uint8Array(encrypted));
 }
 
 async function storeAgent(request, env, ctx, row, id, user) {
@@ -179,7 +183,7 @@ async function storeAgent(request, env, ctx, row, id, user) {
   if (rawKey !== null) {
     const value = field(rawKey, 1024, true);
     if (!/^[\x21-\x7e]+$/.test(value)) throw new Problem(400, "Enter a valid API key.");
-    encrypted = await verifyAndEncrypt(env, config.model.provider, value, user, id);
+    encrypted = await verifyAndEncrypt(env, config.model.provider, value, user, id, form.get("allowUnverified") === "true");
   }
   const added = [];
   try {
@@ -199,7 +203,7 @@ async function storeAgent(request, env, ctx, row, id, user) {
     if (result.meta.changes !== 1) throw new Problem(409, "This agent changed. Reopen it and try again.");
     const removed = oldFiles.filter((file) => !retainedIds.has(file.id)).map((file) => id + "/" + file.id);
     if (removed.length) ctx?.waitUntil(env.AGENT_FILES.delete(removed).catch(() => {}));
-    return json({ ...config, id, createdAt, connected: Boolean(encrypted), revision, access: "owner" });
+    return json({ ...config, id, createdAt, connected: Boolean(encrypted), keyVerified: encrypted?.startsWith("v1.") ?? false, revision, access: "owner" });
   } catch (error) {
     if (added.length) await env.AGENT_FILES.delete(added).catch(() => {});
     throw error;
@@ -267,7 +271,7 @@ export default {
     try {
       return await handleApi(request, env, ctx);
     } catch (error) {
-      if (error instanceof Problem) return json({ error: error.message }, error.status);
+      if (error instanceof Problem) return json({ error: error.message, canSaveUnverified: error.canSaveUnverified }, error.status);
       console.error("Oddjobs agent API operation failed", {
         method: request.method,
         databaseError: /D1_ERROR|SQLITE/.test(error?.message || ""),

@@ -69,7 +69,11 @@
     headers.set("Authorization", "Bearer " + token);
     const response = await fetch(endpoint + path, { ...options, headers, cache: "no-store" });
     const data = await response.json().catch(() => undefined);
-    if (!response.ok || !data) throw new Error(data?.error || "Could not reach Oddjobs. Try again.");
+    if (!response.ok || !data) {
+      const error = new Error(data?.error || "Could not reach Oddjobs. Try again.");
+      error.canSaveUnverified = data?.canSaveUnverified === true;
+      throw error;
+    }
     return data;
   }
 
@@ -77,13 +81,14 @@
     return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
   }
 
-  async function saveAgent(agent, apiKey = "") {
+  async function saveAgent(agent, apiKey = "", allowUnverified = false) {
     const form = new FormData();
     const { knowledgeFiles, ...config } = agent;
     config.retainedFiles = knowledgeFiles.filter((file) => file.id).map((file) => file.id);
     form.set("configuration", JSON.stringify(config));
     for (const file of knowledgeFiles) if (file instanceof File) form.append("files", file);
     if (apiKey) form.set("apiKey", apiKey);
+    if (allowUnverified) form.set("allowUnverified", "true");
     const revision = accountRevision;
     const saved = await accountRequest("/" + agent.id, { method: "PUT", body: form });
     if (revision !== accountRevision) throw new Error("The active account changed.");
@@ -180,10 +185,11 @@
             </label>
             <p class="oj-agent-secret"></p>
             <a class="oj-agent-key-link" target="_blank" rel="noopener noreferrer" hidden>Get a provider API key</a>
-            <small class="oj-agent-hint">Your key is verified and stored encrypted. People you approve never see it.</small>
+            <small class="oj-agent-hint">Keys are stored encrypted. People you approve never see them.</small>
           </div>
         </section>
         <p class="oj-agent-error" role="alert"></p>
+        <button class="oj-market-import oj-save-unverified" type="button" hidden>Save key for later</button>
         <div class="oj-agent-actions">
           <button class="oj-agent-back" type="button" hidden>Back</button>
           <button class="oj-agent-next" type="button">Continue</button>
@@ -200,6 +206,8 @@
     const create = dialog.querySelector(".oj-agent-create");
     const close = dialog.querySelector(".oj-agent-close");
     const error = dialog.querySelector(".oj-agent-error");
+    const saveUnverified = dialog.querySelector(".oj-save-unverified");
+    let allowUnverified = false;
     const choices = dialog.querySelector(".oj-agent-choices");
     const reel = dialog.querySelector(".oj-agent-reel-window");
     const filesPanel = dialog.querySelector(".oj-agent-files");
@@ -252,7 +260,7 @@
       exportLink.hidden = !provider;
       keyLink.hidden = !provider;
       secret.textContent = agent?.connected && agent.model.provider === provider?.id
-        ? "Key connected. Enter a new key to replace it."
+        ? (agent.keyVerified ? "Key verified." : "Key saved. Verification pending.") + " Enter a key to check or replace it."
         : "";
       if (provider) {
         exportLink.href = provider.exportUrl;
@@ -265,6 +273,7 @@
       if (keyProvider !== option.id) form.elements.apiKey.value = "";
       provider = option;
       keyProvider = option.id;
+      saveUnverified.hidden = true;
       for (const [id, button] of models) button.setAttribute("aria-pressed", String(id === option.id));
       updateMethod();
       error.textContent = "";
@@ -382,6 +391,15 @@
       if (dialog === wizard) dialog = undefined;
     }, { once: true });
 
+    form.elements.apiKey.addEventListener("input", () => {
+      saveUnverified.hidden = true;
+      error.textContent = "";
+    });
+    saveUnverified.addEventListener("click", () => {
+      allowUnverified = true;
+      form.requestSubmit();
+    });
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (busy) return;
@@ -408,6 +426,9 @@
       panels[step].inert = true;
       create.textContent = "Saving…";
       error.textContent = "";
+      saveUnverified.hidden = true;
+      const savePendingKey = allowUnverified;
+      allowUnverified = false;
       try {
         const entry = {
           id: agent?.id ?? crypto.randomUUID(),
@@ -427,7 +448,7 @@
           setup: { method: api ? "api-key" : "knowledge-files", secretName: api ? provider.secret : null },
           knowledgeFiles: api ? [] : files,
         };
-        const saved = await saveAgent(entry, values.apiKey?.trim());
+        const saved = await saveAgent(entry, values.apiKey?.trim(), savePendingKey);
         form.elements.apiKey.value = "";
         query = "";
         const search = marketSearch();
@@ -437,6 +458,7 @@
         shelf?.querySelector("[data-saved-agent]")?.focus();
       } catch (failure) {
         error.textContent = failure.message || "Could not save this agent. Try again.";
+        saveUnverified.hidden = !failure.canSaveUnverified;
       } finally {
         busy = false;
         create.disabled = false;
@@ -489,7 +511,7 @@
       footer.className = "oj-market-card-footer";
       const info = document.createElement("span");
       const count = agent.knowledgeFiles.length;
-      info.textContent = agent.connected ? "Model key connected" : count ? count + (count === 1 ? " knowledge file" : " knowledge files") : "Model key needed";
+      info.textContent = agent.connected ? (agent.keyVerified ? "Model key verified" : "Key verification pending") : count ? count + (count === 1 ? " knowledge file" : " knowledge files") : "Model key needed";
       const edit = document.createElement("button");
       edit.type = "button";
       edit.textContent = agent.access === "owner" ? "Edit" : "Move to account";
