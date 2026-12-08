@@ -38,7 +38,7 @@ body.oj-work { background: #faf9fc; }
 .oj-work-result-head p { margin: 2px 0 0; color: #675773; font-size: .875rem; }
 .oj-work-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 11px; }
 .oj-work-card, .oj-work-panel { border: 1px solid #e8dfee; border-radius: 12px; background: white; min-width: 0; }
-.oj-work-card { overflow: hidden; display: flex; flex-direction: column; transition: border-color .18s, transform .18s; }
+.oj-work-card { position: relative; overflow: hidden; display: flex; flex-direction: column; transition: border-color .18s, transform .18s; }
 .oj-work-card:hover { border-color: #b797d9; transform: translateY(-2px); }
 .oj-work-card-art { height: 72px; margin: 8px 8px 0; padding: 10px; display: flex; align-items: flex-start; justify-content: space-between; gap: 7px; border-radius: 8px; background: #eee7fa; color: #563980; }
 .oj-work-card[data-kind=bounty] .oj-work-card-art { background-color: #e9f3eb; color: #2d6045; }
@@ -47,10 +47,12 @@ body.oj-work { background: #faf9fc; }
 .oj-work-card-main { display: flex; flex: 1; flex-direction: column; padding: 11px 14px 13px; }
 .oj-work-card-main > p { margin: 0 0 3px; color: #6d5a7b; font-size: .85rem; overflow-wrap: anywhere; }
 .oj-work-card-main > h3 { margin: 0 0 10px; font-size: 1.12rem; letter-spacing: -.025em; overflow-wrap: anywhere; }
-.oj-work-card-main h3 a { color: #241633; text-decoration: none; }
+.oj-work-card-main h3 a { display: block; color: #241633; text-decoration: none; }
+.oj-work-card-main h3 a::after { content: ""; position: absolute; inset: 0; }
 .oj-work-card-main h3 a:hover { text-decoration: underline; }
 .oj-work-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .oj-work-skill { padding: 3px 7px; background: #f5effa; font-size: .78rem; overflow-wrap: anywhere; max-width: 100%; }
+.oj-work-card button.oj-work-skill { position: relative; z-index: 1; }
 button.oj-work-skill:hover { border-color: #ad8cc9; }
 .oj-work-card-foot { display: flex; gap: 7px; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-top: auto; padding-top: 12px; color: #6d5a7b; font-size: .78rem; }
 .oj-work-pill { border-radius: 999px; background: #f2ebf9; color: #5a4174; padding: 3px 8px; font-size: .78rem; }
