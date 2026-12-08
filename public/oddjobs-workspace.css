@@ -101,6 +101,7 @@ body.oj-workspace {
 .oj-workspace-status:empty { display: none; }
 .oj-workspace-description { color: #655174; margin: 4px 0 14px; }
 
+#oddjobs-profile.oj-profile-inline,
 .oj-workspace .oj-profile-inline {
   position: static;
   width: auto;
