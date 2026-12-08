@@ -1,11 +1,37 @@
 html[data-oj-access]:not([data-oj-access=signed-in]) body :is(main, footer) { display: none !important; }
-html:not([data-oj-session=signed-in]) :is(.header__menu-list, .oj-home-nav, .header__mobile-menu) a[href]:not([data-oddjobs-signup]) {
+html:not([data-oj-session=signed-in]) :is(.header__menu-list, .oj-home-nav, .header__mobile-menu) a[href]:not([data-oddjobs-signup], [aria-current="page"]) {
   color: #777380;
   background: transparent;
   box-shadow: none;
   border-color: transparent;
 }
-html:not([data-oj-session=signed-in]) :is(.header__menu-list, .oj-home-nav, .header__mobile-menu) a span { color: #777380; }
+html:not([data-oj-session=signed-in]) :is(.header__menu-list, .oj-home-nav, .header__mobile-menu) a:not([aria-current="page"]) span { color: #777380; }
+/* The original and standalone page headers share the same desktop navigation. */
+@media (min-width: 1024px) {
+  :is(header.header, header.oj-home-header) { min-height: 73px; }
+  :is(.header__menu-list, .oj-home-nav) {
+    gap: 2px;
+    padding: 4px;
+    border-radius: 9px;
+    background: #f1f1f1;
+  }
+  :is(.header__menu-list .header__menu-list-link, .oj-home-nav > a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 4px 11px;
+    border-radius: 8px;
+    font: 400 16px/1.25 Inter, system-ui, sans-serif;
+  }
+  .header__menu-list .tab-m { font: inherit; }
+}
+header :is(.header__menu-list-link, .header__submenu-title > a, .oj-home-nav > a)[aria-current="page"] {
+  color: #171717;
+  background-color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 7px #17171726;
+}
+header .header__menu-list-link[aria-current="page"] .tab-m { color: inherit; }
 .oj-access-wall {
   position: relative;
   width: min(430px, calc(100% - 32px));

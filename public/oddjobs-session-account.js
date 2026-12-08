@@ -683,6 +683,13 @@ function rewriteLink(link) {
   } else if (isTars(url.hostname)) {
     link.setAttribute("href", url.pathname + url.search + url.hash);
   }
+
+  if (link.matches("header .header__menu-list-link, header .header__submenu-title > a, .oj-home-nav > a")) {
+    const current = pages.has(path) && path === pagePath
+      && (url.origin === location.origin || isTars(url.hostname));
+    if (current) link.setAttribute("aria-current", "page");
+    else if (link.getAttribute("aria-current") === "page") link.removeAttribute("aria-current");
+  }
 }
 
 document.querySelectorAll("a[href]").forEach(rewriteLink);
