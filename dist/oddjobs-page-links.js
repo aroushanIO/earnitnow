@@ -3,16 +3,18 @@ const pagePath = location.pathname.replace(/\/$/, "") || "/";
 const unavailable = "#feature-unavailable";
 const walletAction = /^(trade|stake|unstake|governance)$/i;
 const providers = [
-  { name: "Google", logo: "google" },
-  { name: "X", logo: "x" },
+  { name: "Google", logo: "google", strategy: "oauth_google", providers: ["google"] },
+  { name: "X", logo: "x", strategy: "oauth_x", providers: ["x", "twitter", "twitter_v2"] },
   { name: "MetaMask", logo: "metamask" },
   { name: "Email" },
-  { name: "GitHub", logo: "github" },
+  { name: "GitHub", logo: "github", strategy: "oauth_github", providers: ["github"] },
 ];
 const clerkDomain = "capital-vulture-8609.clerk.accounts.dev";
 const clerkSignUp = "https://capital-vulture-8609.accounts.dev/sign-up";
 const clerkAccount = "https://capital-vulture-8609.accounts.dev/user";
 const returnMarker = "oddjobs_sign_in";
+const enrollmentKey = "oddjobs:sign-in-methods";
+const enrollmentAge = 30 * 60 * 1000;
 let clerkReady;
 let accountState = "checking";
 
@@ -51,6 +53,171 @@ function clerkReturnUrl() {
   const url = new URL(location.pathname, location.origin);
   url.searchParams.set(returnMarker, "1");
   return url.href;
+}
+
+function readEnrollment() {
+  try {
+    const plan = JSON.parse(sessionStorage.getItem(enrollmentKey));
+    if (!plan || !Number.isFinite(plan.started) || Date.now() - plan.started > enrollmentAge) return null;
+    if (!Array.isArray(plan.methods) || plan.methods.length < 1 || plan.methods.length > 3) return null;
+    if (new Set(plan.methods).size !== plan.methods.length || plan.methods.some((name) => !providers.some((provider) => provider.name === name))) return null;
+    return plan;
+  } catch {
+    return null;
+  }
+}
+
+function saveEnrollment(plan) {
+  try {
+    sessionStorage.setItem(enrollmentKey, JSON.stringify(plan));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function providerLinked(user, method) {
+  if (method.name === "Email") {
+    return user.emailAddresses.some((email) => email.verification?.status === "verified");
+  }
+  if (method.name === "MetaMask") {
+    return user.web3Wallets.some((wallet) =>
+      wallet.verification?.status === "verified" && wallet.verification.strategy === "web3_metamask_signature"
+    );
+  }
+  return user.externalAccounts.some((account) =>
+    method.providers.includes(account.provider.replace(/^oauth_/, "")) && account.verification?.status === "verified"
+  );
+}
+
+function showLinkSteps(clerk, plan) {
+  if (!clerk.user || (plan.userId && plan.userId !== clerk.user.id)) return false;
+  if (document.querySelector("#oddjobs-link-steps")) return true;
+
+  plan.userId = clerk.user.id;
+  saveEnrollment(plan);
+  const methods = plan.methods.map((name) => providers.find((provider) => provider.name === name));
+  const dialog = document.createElement("dialog");
+  dialog.id = "oddjobs-link-steps";
+  dialog.setAttribute("aria-labelledby", "oddjobs-link-title");
+  dialog.innerHTML = `
+    <form method="dialog"><button class="oddjobs-signup-close" aria-label="Close linking steps">×</button></form>
+    <h2 id="oddjobs-link-title">Link sign-in methods</h2>
+    <p class="oddjobs-link-intro">Add more ways to sign in to this Oddjobs account.</p>
+    <ol class="oddjobs-link-list"></ol>
+    <p class="oddjobs-link-status" role="status"></p>
+    <button type="button" class="oddjobs-signup-continue"></button>
+    <a class="oddjobs-link-profile" href="${clerkAccount}" target="_blank" rel="noopener">Open Clerk profile</a>
+  `;
+
+  const list = dialog.querySelector(".oddjobs-link-list");
+  const status = dialog.querySelector(".oddjobs-link-status");
+  const action = dialog.querySelector("button.oddjobs-signup-continue");
+  const profile = dialog.querySelector(".oddjobs-link-profile");
+  let next;
+  let refreshPending = false;
+  let profilePending = false;
+
+  function render(user) {
+    const linked = methods.map((method) => providerLinked(user, method));
+    const current = linked.indexOf(false);
+    next = methods[current];
+    list.replaceChildren(...methods.map((method, index) => {
+      const row = document.createElement("li");
+      const name = document.createElement("strong");
+      const label = document.createElement("span");
+      row.dataset.state = linked[index] ? "linked" : index === current ? "next" : "waiting";
+      name.textContent = method.name;
+      label.textContent = linked[index] ? "Linked" : index === current ? "Next" : "Pending";
+      row.append(name, label);
+      return row;
+    }));
+    profile.hidden = !next;
+    action.textContent = !next ? "Done" : profilePending || !next.strategy ? "Check " + next.name : "Link " + next.name;
+    if (!next) status.textContent = "All selected methods are linked.";
+    else if (!profilePending) status.textContent = next.strategy
+      ? "Continue with " + next.name + " to link it."
+      : "Add " + next.name + " in your Clerk profile, then return here.";
+  }
+
+  async function refresh() {
+    if (!dialog.open || refreshPending || !clerk.user || clerk.user.id !== plan.userId) return;
+    refreshPending = true;
+    try {
+      const previous = next;
+      const user = await clerk.user.reload();
+      if (!dialog.open || clerk.user?.id !== plan.userId) return;
+      if (previous && providerLinked(user, previous)) profilePending = false;
+      render(user);
+    } catch {
+      status.textContent = "Could not check your links. Try again.";
+    } finally {
+      refreshPending = false;
+    }
+  }
+
+  action.addEventListener("click", async () => {
+    if (!next) {
+      dialog.close();
+      return;
+    }
+    if (!clerk.isSignedIn || clerk.user?.id !== plan.userId) {
+      dialog.close();
+      showStatus("Account changed", "Sign in to the account that started these steps.");
+      return;
+    }
+    if (profilePending || !next.strategy) {
+      await refresh();
+      return;
+    }
+    action.disabled = true;
+    try {
+      const account = await clerk.user.createExternalAccount({
+        strategy: next.strategy,
+        redirectUrl: clerkReturnUrl(),
+      });
+      const destination = account.verification?.externalVerificationRedirectURL;
+      if (destination && new URL(destination).protocol === "https:") {
+        location.assign(destination);
+        return;
+      }
+      await refresh();
+    } catch {
+      profilePending = true;
+      render(clerk.user);
+      status.textContent = "Open your Clerk profile to complete this link.";
+    } finally {
+      action.disabled = false;
+    }
+  });
+
+  profile.addEventListener("click", (event) => {
+    if (!clerk.isSignedIn || clerk.user?.id !== plan.userId) {
+      event.preventDefault();
+      dialog.close();
+      showStatus("Account changed", "Sign in to the account that started these steps.");
+      return;
+    }
+    profilePending = true;
+    render(clerk.user);
+    status.textContent = "Complete the link in Clerk, then return here.";
+  });
+  const refreshOnReturn = () => {
+    if (profilePending && !document.hidden) refresh();
+  };
+  document.addEventListener("visibilitychange", refreshOnReturn);
+  window.addEventListener("focus", refreshOnReturn);
+  dialog.addEventListener("close", () => {
+    document.removeEventListener("visibilitychange", refreshOnReturn);
+    window.removeEventListener("focus", refreshOnReturn);
+    dialog.remove();
+  }, { once: true });
+
+  render(clerk.user);
+  document.body.append(dialog);
+  dialog.showModal();
+  refresh();
+  return true;
 }
 
 const signupControl = "a[href], button";
@@ -245,9 +412,15 @@ function showSignup() {
       continueLink.textContent = "Opening sign-in…";
       try {
         const clerk = await loadClerk();
+        const methods = picks.filter(Boolean).map((provider) => provider.name);
+        const plan = { methods, userId: clerk.user?.id ?? null, started: Date.now() };
+        if (!saveEnrollment(plan) && (clerk.isSignedIn || methods.length > 1)) {
+          status.textContent = "Allow browser session storage to keep your linking steps.";
+          return;
+        }
         if (clerk.isSignedIn) {
           dialog.close();
-          showStatus("Signed in", "Your Clerk session is active.");
+          showLinkSteps(clerk, plan);
         } else {
           const redirectUrl = clerkReturnUrl();
           await clerk.redirectToSignUp({
@@ -276,7 +449,7 @@ function showStatus(title, message, accountUrl) {
     dialog.id = "oddjobs-status";
     dialog.setAttribute("aria-labelledby", "oddjobs-status-title");
     dialog.style.cssText = "max-width: min(92vw, 25rem); border: 1px solid #ded5eb; border-radius: 12px; padding: 1.5rem; margin: auto; background: white;";
-    dialog.innerHTML = '<h2 id="oddjobs-status-title"></h2><p style="margin: .5rem 0 1rem"></p><a class="button-primary-xs oddjobs-manage-account" hidden>Manage account</a><form method="dialog"><button class="button-primary-xs">Close</button></form>';
+    dialog.innerHTML = '<h2 id="oddjobs-status-title"></h2><p style="margin: .5rem 0 1rem"></p><a class="button-primary-xs oddjobs-manage-account" hidden>Manage account</a><button type="button" class="button-primary-xs oddjobs-start-links" hidden>Link sign-in methods</button><form method="dialog"><button class="button-primary-xs">Close</button></form>';
     document.body.append(dialog);
   }
   dialog.querySelector("h2").textContent = title;
@@ -285,6 +458,17 @@ function showStatus(title, message, accountUrl) {
   accountLink.hidden = !accountUrl;
   if (accountUrl) accountLink.href = accountUrl;
   else accountLink.removeAttribute("href");
+  const linkSetup = dialog.querySelector(".oddjobs-start-links");
+  linkSetup.hidden = !accountUrl;
+  linkSetup.onclick = async () => {
+    const clerk = await loadClerk();
+    const plan = readEnrollment();
+    dialog.close();
+    if (plan && plan.userId === clerk.user?.id &&
+        plan.methods.some((name) => !providerLinked(clerk.user, providers.find((provider) => provider.name === name))) &&
+        showLinkSteps(clerk, plan)) return;
+    showSignup();
+  };
   if (!dialog.open) dialog.showModal();
 }
 
@@ -301,6 +485,8 @@ if (new URLSearchParams(location.search).get(returnMarker) === "1") {
     const url = new URL(location.href);
     url.searchParams.delete(returnMarker);
     history.replaceState(history.state, "", url);
+    const plan = readEnrollment();
+    if (plan && (plan.userId || plan.methods.length > 1) && showLinkSteps(clerk, plan)) return;
     showStatus("Signed in", "Your Clerk session is active.");
   }).catch(() => showStatus("Sign-in unavailable", "Open Sign up to try again."));
 }
