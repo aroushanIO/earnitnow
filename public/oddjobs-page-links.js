@@ -105,7 +105,11 @@ function decorateAccountBadge(control) {
 function decorateSignup(control) {
   if (!control.hasAttribute("data-oddjobs-signup") && !/^connect wallet$/i.test(control.textContent.trim())) return;
   control.dataset.oddjobsSignup = "true";
-  control.setAttribute("aria-haspopup", "dialog");
+  control.setAttribute("aria-haspopup", accountState === "signed-in" ? "menu" : "dialog");
+  if (accountState !== "signed-in") {
+    control.removeAttribute("aria-expanded");
+    control.removeAttribute("aria-controls");
+  }
   if (accountState === "checking") control.setAttribute("aria-busy", "true");
   else control.removeAttribute("aria-busy");
 
@@ -123,6 +127,7 @@ function decorateSignup(control) {
   }
   control.querySelectorAll('img[alt]:not([alt=""])').forEach((image) => { image.alt = ""; });
   decorateAccountBadge(control);
+  if (typeof placeCompanyButton === "function") placeCompanyButton(control);
 }
 
 function setAccountState(state, refreshBadge = false) {
@@ -414,6 +419,7 @@ function showProfile(clerk, { onboarding = false } = {}) {
     <h2 id="oddjobs-profile-title"></h2>
     <form>
       <fieldset class="oddjobs-profile-fields">
+        <legend>About you</legend>
         <div class="oddjobs-profile-photo">
           <div class="oddjobs-profile-avatar" aria-hidden="true"><span></span><img alt="" hidden></div>
           <label class="oddjobs-profile-field">
@@ -441,6 +447,18 @@ function showProfile(clerk, { onboarding = false } = {}) {
           <span>Date of birth <small>(optional)</small></span>
           <input name="birthDate" type="date" autocomplete="bday" min="1900-01-01">
         </label>
+        <section class="oddjobs-profile-more" hidden>
+          <label class="oddjobs-profile-field">Bio <small>Optional</small><textarea name="bio" rows="3" maxlength="240"></textarea></label>
+          <div class="oddjobs-profile-names">
+            <label class="oddjobs-profile-field">Profession<input name="profession" maxlength="100"></label>
+            <label class="oddjobs-profile-field">Location<input name="location" maxlength="120" autocomplete="address-level1"></label>
+          </div>
+          <label class="oddjobs-profile-field">Skills<input name="skills" maxlength="200" placeholder="e.g. Research, design, automation"></label>
+          <h3>Socials</h3>
+          <label class="oddjobs-profile-field">X<input name="x" maxlength="300" placeholder="x.com/username"></label>
+          <label class="oddjobs-profile-field">GitHub<input name="github" maxlength="300" placeholder="github.com/username"></label>
+          <label class="oddjobs-profile-field">Telegram<input name="telegram" maxlength="300" placeholder="t.me/username"></label>
+        </section>
       </fieldset>
       <p class="oddjobs-profile-message" role="status"></p>
       <div class="oddjobs-profile-actions">
@@ -458,7 +476,7 @@ function showProfile(clerk, { onboarding = false } = {}) {
   const save = dialog.querySelector('[type="submit"]');
   const secondary = dialog.querySelector(".oddjobs-profile-secondary");
   const message = dialog.querySelector(".oddjobs-profile-message");
-  const { username, firstName, lastName, birthDate, photo } = form.elements;
+  const { username, firstName, lastName, birthDate, photo, bio, profession, location: profileLocation, skills, x, github, telegram } = form.elements;
   let previewUrl;
   let uploadedPhoto;
   let busy = false;
@@ -466,12 +484,14 @@ function showProfile(clerk, { onboarding = false } = {}) {
   const localDate = [today.getFullYear(), today.getMonth() + 1, today.getDate()];
   birthDate.max = localDate.map((part) => String(part).padStart(2, "0")).join("-");
 
-  dialog.querySelector("h2").textContent = onboarding ? "Set up your Oddjobs profile" : "Your Oddjobs profile";
-  secondary.textContent = onboarding ? "Skip for now" : "Sign out";
+  dialog.querySelector("h2").textContent = onboarding ? "Set up your Oddjobs profile" : "Edit profile";
+  dialog.querySelector(".oddjobs-profile-more").hidden = onboarding;
+  secondary.textContent = onboarding ? "Skip for now" : "Cancel";
   username.value = profile.username ?? user.username ?? "";
   firstName.value = profile.firstName ?? user.firstName ?? "";
   lastName.value = profile.lastName ?? user.lastName ?? "";
   birthDate.value = profile.birthDate ?? "";
+  for (const field of [bio, profession, profileLocation, skills, x, github, telegram]) field.value = profile[field.name] ?? "";
 
   function updateAvatar() {
     initials.textContent = [firstName.value.trim(), lastName.value.trim()]
@@ -518,23 +538,9 @@ function showProfile(clerk, { onboarding = false } = {}) {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     dialog.remove();
   }, { once: true });
-  secondary.addEventListener("click", async () => {
-    if (onboarding) {
-      dialog.close();
-      return;
-    }
-    setBusy(true);
-    try {
-      await clerk.signOut(() => { dialog.close(); });
-      if (!clerk.isSignedIn) {
-        syncAccount(clerk);
-        if (dialog.open) dialog.close();
-      }
-    } catch {
-      message.textContent = "Could not sign out. Try again.";
-    } finally {
-      setBusy(false);
-    }
+  secondary.addEventListener("click", () => {
+    dialog.close();
+    if (!onboarding) showProfileOverview(clerk);
   });
 
   form.addEventListener("submit", async (event) => {
@@ -548,6 +554,18 @@ function showProfile(clerk, { onboarding = false } = {}) {
       lastName: lastName.value.trim(),
       birthDate: birthDate.value || null,
     };
+    if (!onboarding) {
+      for (const field of [bio, profession, profileLocation, skills]) details[field.name] = field.value.trim();
+      for (const [field, label, hosts] of [[x, "X", ["x.com", "twitter.com"]], [github, "GitHub", ["github.com"]], [telegram, "Telegram", ["t.me", "telegram.me"]]]) {
+        try {
+          details[field.name] = profileLink(field.value, hosts);
+        } catch {
+          message.textContent = "Enter a valid " + label + " profile link.";
+          field.focus();
+          return;
+        }
+      }
+    }
     const file = photo.files[0];
     setBusy(true);
     message.textContent = "";
@@ -557,7 +575,7 @@ function showProfile(clerk, { onboarding = false } = {}) {
         await user.setProfileImage({ file });
         uploadedPhoto = file;
       }
-      const unsafeMetadata = { oddjobsProfile: details };
+      const unsafeMetadata = { oddjobsProfile: { ...profile, ...details } };
       if (typeof user.updateMetadata === "function") {
         await user.updateMetadata({ unsafeMetadata });
       } else {
@@ -565,7 +583,8 @@ function showProfile(clerk, { onboarding = false } = {}) {
       }
       syncAccount(clerk);
       dialog.close();
-      showStatus("Profile saved", "Your Oddjobs profile is ready.");
+      if (onboarding) showStatus("Profile saved", "Your Oddjobs profile is ready.");
+      else showProfileOverview(clerk);
     } catch {
       message.textContent = "Could not save your profile. Try again.";
     } finally {
@@ -710,7 +729,7 @@ document.addEventListener("click", (event) => {
       if (!clerk) {
         showStatus("Account unavailable", "Click Account to try again.");
       } else if (clerk.isSignedIn && clerk.user) {
-        showProfile(clerk);
+        showAccountMenu(clerk, control);
       } else {
         showSignup();
       }

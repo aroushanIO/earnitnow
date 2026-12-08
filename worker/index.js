@@ -1,3 +1,4 @@
+import { companyApi, CompanyError, handleCompany } from "./company-profile.js";
 import { ChatError, mayGenerateImages, runAgentChat } from "./agent-chat.js";
 
 const api = "/api/oddjobs/agents";
@@ -278,11 +279,17 @@ async function handleApi(request, env, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
-    if (pathname !== api && !pathname.startsWith(api + "/")) return env.ASSETS.fetch(request);
+    const isCompany = pathname === companyApi || pathname.startsWith(companyApi + "/");
+    if (!isCompany && pathname !== api && !pathname.startsWith(api + "/")) return env.ASSETS.fetch(request);
     try {
+      if (isCompany) {
+        if (!env.DB || !env.AGENT_FILES) throw new Problem(503, "Company profiles are temporarily unavailable.");
+        if (request.method !== "GET" && request.headers.get("Origin") !== siteOrigin) throw new Problem(403, "Invalid request origin.");
+        return await handleCompany(request, env, ctx, await authenticatedUser(request));
+      }
       return await handleApi(request, env, ctx);
     } catch (error) {
-      if (error instanceof Problem || error instanceof ChatError) return json({ error: error.message, canSaveUnverified: error.canSaveUnverified }, error.status);
+      if (error instanceof Problem || error instanceof ChatError || error instanceof CompanyError) return json({ error: error.message, canSaveUnverified: error.canSaveUnverified }, error.status);
       console.error("Oddjobs agent API operation failed", {
         method: request.method,
         databaseError: /D1_ERROR|SQLITE/.test(error?.message || ""),
