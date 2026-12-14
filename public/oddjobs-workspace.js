@@ -8,7 +8,7 @@
   let accountId;
   let companyOpened = false;
   let teamOpened = false;
-  let section = new URL(location.href).searchParams.get("section") || "personal";
+  let section = "personal";
 
   function make(tag, content, className) {
     const element = document.createElement(tag);
@@ -201,7 +201,7 @@
   }
 
   for (const button of sections) button.addEventListener("click", () => navigate(button.dataset.section, true));
-  window.addEventListener("popstate", () => navigate(new URL(location.href).searchParams.get("section") || "personal"));
+  window.addEventListener("popstate", () => { const target = new URL(location.href).searchParams.get("section"); if (["company","team"].includes(target)) document.querySelector("[data-section="+target+"]")?.click(); else navigate("personal"); });
   signIn.addEventListener("click", showSignup);
   document.addEventListener("oddjobs:account", (event) => refresh(event.detail));
   restoreAccount().then(refresh);
