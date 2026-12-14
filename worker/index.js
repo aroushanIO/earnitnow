@@ -295,9 +295,18 @@ async function handleApi(request, env, ctx) {
   throw new Problem(404, "Agent not found.");
 }
 
+// Advisory crawler policy is also published at /robots.txt.
+// User agents can be spoofed. Never use this filter as authentication.
+const restrictedClients = /\b(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|anthropic-ai|Claude-Web|PerplexityBot|Perplexity-User|CCBot|Bytespider|Amazonbot|Applebot-Extended|Google-Extended|Google-CloudVertexBot|cohere-ai|meta-externalagent|meta-externalfetcher|FacebookBot|Diffbot|YouBot|AI2Bot|Ai2Bot-Dolma|Omgilibot|Timpibot|PetalBot|ImagesiftBot|Webzio-Extended|MistralAI-User|DuckAssistBot|GrokBot|xAI-Grok|ClaudeCode|Claude-Code|CursorBot|OpenAI-Codex|HeadlessChrome|PhantomJS|Playwright|Puppeteer|Scrapy|HTTrack|wget|curl|python-requests|python-httpx|Go-http-client)\b/i;
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
+    if (pathname !== "/robots.txt" && restrictedClients.test(request.headers.get("User-Agent") || "")) {
+      return new Response(request.method === "HEAD" ? null : "Automated retrieval is restricted.", {
+        status: 403, headers: { "Cache-Control": "no-store", "Vary": "User-Agent" }
+      });
+    }
     const isCompany = pathname === companyApi || pathname.startsWith(companyApi + "/");
     const isTeam = pathname === teamApi;
     const isWork = pathname === workApi || pathname.startsWith(workApi + "/");
