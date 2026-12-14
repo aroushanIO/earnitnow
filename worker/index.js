@@ -74,7 +74,7 @@ async function authenticatedUser(request) {
   }
   const now = Math.floor(Date.now() / 1000);
   if (header?.alg !== "RS256" || typeof header.kid !== "string" || claims?.iss !== issuer
-    || claims.azp !== siteOrigin || !claims.sid || !/^user_[A-Za-z0-9]+$/.test(claims.sub)
+    || !origins.has(claims.azp) || !claims.sid || !/^user_[A-Za-z0-9]+$/.test(claims.sub)
     || !Number.isInteger(claims.exp) || claims.exp <= now - 5
     || !Number.isInteger(claims.nbf) || claims.nbf > now + 5
     || claims.sts === "pending") throw new Problem(401, "Sign in to Oddjobs first.");
@@ -84,7 +84,7 @@ async function authenticatedUser(request) {
   if (!await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, decodedSignature, text.encode(head + "." + payload))) {
     throw new Problem(401, "Sign in to Oddjobs first.");
   }
-  return claims.sub;
+  return claims;
 }
 
 function field(value, max, required = false) {
@@ -238,14 +238,14 @@ async function storeAgent(request, env, ctx, row, id, user) {
   }
 }
 
-async function handleApi(request, env, ctx) {
+async function handleApi(request, env, ctx, user) {
   const url = new URL(request.url);
-  if (request.method !== "GET" && request.headers.get("Origin") !== siteOrigin) throw new Problem(403, "Invalid request origin.");
+  if (request.method !== "GET" && !origins.has(request.headers.get("Origin"))) throw new Problem(403, "Invalid request origin.");
   if (!env.DB || !env.AGENT_FILES) {
     console.error("Oddjobs runtime bindings", { database: Boolean(env.DB), files: Boolean(env.AGENT_FILES) });
     throw new Problem(503, "Agent storage is temporarily unavailable.");
   }
-  const user = await authenticatedUser(request);
+
   const parts = url.pathname.slice(api.length).replace(/^\//, "").split("/");
   const [id, action, requester] = parts;
   if (!id && request.method === "GET") {
@@ -299,6 +299,59 @@ async function handleApi(request, env, ctx) {
 // User agents can be spoofed. Never use this filter as authentication.
 const restrictedClients = /\b(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|anthropic-ai|Claude-Web|PerplexityBot|Perplexity-User|CCBot|Bytespider|Amazonbot|Applebot-Extended|Google-Extended|Google-CloudVertexBot|cohere-ai|meta-externalagent|meta-externalfetcher|FacebookBot|Diffbot|YouBot|AI2Bot|Ai2Bot-Dolma|Omgilibot|Timpibot|PetalBot|ImagesiftBot|Webzio-Extended|MistralAI-User|DuckAssistBot|GrokBot|xAI-Grok|ClaudeCode|Claude-Code|CursorBot|OpenAI-Codex|HeadlessChrome|PhantomJS|Playwright|Puppeteer|Scrapy|HTTrack|wget|curl|python-requests|python-httpx|Go-http-client)\b/i;
 
+const accessPath = "/api/oddjobs/access";
+const adminId = "user_3NBQMubphfEERZzxQaWs1AybThS";
+const origins = new Set([siteOrigin, "https://kage.work", "https://www.kage.work"]);
+async function membership(request, env) {
+  const claims = await authenticatedUser(request);
+  if (claims.sub === adminId) return { user: claims.sub, admin: true, allowed: true };
+  const verified = claims.kage_verified === true || claims.kage_verified === "true";
+  const email = verified && typeof claims.kage_email === "string" && claims.kage_email.trim().toLowerCase();
+  const record = email && await env.DB.prepare("SELECT status FROM platform_access WHERE email=?").bind(email).first();
+  return { user: claims.sub, admin: false, allowed: record?.status === "approved", status: record?.status || null };
+}
+
+async function accessApi(request, env, url) {
+  const method = request.method;
+  if (method === "POST" || method === "PATCH") {
+    if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json" ||
+        !request.headers.has("Content-Length") || Number(request.headers.get("Content-Length")) > 1024)
+      throw new Problem(400, "Invalid request.");
+  }
+  if (method === "POST") {
+    const body = await request.json().catch(() => null);
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) throw new Problem(400, "Enter a valid email address.");
+    const now = Date.now();
+    const bucket = Math.floor(now / 600000);
+    const digest = await crypto.subtle.digest("SHA-256",text.encode(bucket + ":" + (request.headers.get("CF-Connecting-IP") || "shared")));
+    const key = Array.from(new Uint8Array(digest)).join(".");
+    const [,count] = await env.DB.batch([
+      env.DB.prepare("DELETE FROM access_throttle WHERE expires <= ?").bind(now),
+      env.DB.prepare("INSERT INTO access_throttle VALUES (?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts").bind(key,(bucket+1)*600000)
+    ]);
+    if (count.results[0].attempts > 20) throw new Problem(429,"Please try again in ten minutes.");
+    await env.DB.prepare("INSERT INTO platform_access(id,email,requested_at,updated_at) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING").bind(crypto.randomUUID(),email,now,now).run();
+    return json({received:true});
+  }
+  const member = await membership(request, env);
+  if (method === "GET" && !url.searchParams.has("list")) return json(member);
+  if (!member.admin) throw new Problem(403, "Admin access required.");
+  if (method === "GET") {
+    const offset = Math.max(0,parseInt(url.searchParams.get("offset"),10)||0);
+    const rows = await env.DB.prepare("SELECT id,email,status,requested_at FROM platform_access ORDER BY requested_at DESC,id LIMIT 101 OFFSET ?").bind(offset).all();
+    return json({rows:rows.results.slice(0,100),more:rows.results.length>100});
+  }
+  if (method === "PATCH") {
+    const body = await request.json().catch(()=>null);
+    if (!uuid.test(body?.id) || !["approved","declined","revoked"].includes(body?.status)) throw new Problem(400,"Invalid decision.");
+    const result = await env.DB.prepare("UPDATE platform_access SET status=?,updated_at=? WHERE id=?").bind(body.status,Date.now(),body.id).run();
+    if (!result.meta.changes) throw new Problem(404,"Request not found.");
+    return json({saved:true});
+  }
+  throw new Problem(405,"Unsupported method.");
+}
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
@@ -310,25 +363,29 @@ export default {
     const isCompany = pathname === companyApi || pathname.startsWith(companyApi + "/");
     const isTeam = pathname === teamApi;
     const isWork = pathname === workApi || pathname.startsWith(workApi + "/");
-    if (!isCompany && !isTeam && !isWork && pathname !== api && !pathname.startsWith(api + "/")) return env.ASSETS.fetch(request);
+    if (pathname !== accessPath && !isCompany && !isTeam && !isWork && pathname !== api && !pathname.startsWith(api + "/")) return env.ASSETS.fetch(request);
     try {
+      if (request.method !== "GET" && !origins.has(request.headers.get("Origin"))) throw new Problem(403, "Invalid origin.");
+      if (pathname === accessPath) return await accessApi(request, env, new URL(request.url));
+      const member = await membership(request, env);
+      if (!member.allowed) throw new Problem(403, "Request access to KAGE first.");
       if (isWork) {
         if (!env.DB) throw new Problem(503, "The work board is temporarily unavailable.");
-        if (request.method !== "GET" && request.headers.get("Origin") !== siteOrigin) throw new Problem(403, "Invalid request origin.");
+        if (request.method !== "GET" && !origins.has(request.headers.get("Origin"))) throw new Problem(403, "Invalid request origin.");
         if (Number(request.headers.get("Content-Length")) > 20000) throw new Problem(413, "This listing is too long.");
-        return await handleWork(request, env, await authenticatedUser(request));
+        return await handleWork(request, env, member.user);
       }
       if (isTeam) {
         if (!env.DB) throw new Problem(503, "Agent teams are temporarily unavailable.");
-        if (request.method !== "GET" && request.headers.get("Origin") !== siteOrigin) throw new Problem(403, "Invalid request origin.");
-        return await handleTeam(request, env, await authenticatedUser(request));
+        if (request.method !== "GET" && !origins.has(request.headers.get("Origin"))) throw new Problem(403, "Invalid request origin.");
+        return await handleTeam(request, env, member.user);
       }
       if (isCompany) {
         if (!env.DB || !env.AGENT_FILES) throw new Problem(503, "Company profiles are temporarily unavailable.");
-        if (request.method !== "GET" && request.headers.get("Origin") !== siteOrigin) throw new Problem(403, "Invalid request origin.");
-        return await handleCompany(request, env, ctx, await authenticatedUser(request));
+        if (request.method !== "GET" && !origins.has(request.headers.get("Origin"))) throw new Problem(403, "Invalid request origin.");
+        return await handleCompany(request, env, ctx, member.user);
       }
-      return await handleApi(request, env, ctx);
+      return await handleApi(request, env, ctx, member.user);
     } catch (error) {
       if (error instanceof Problem || error instanceof ChatError || error instanceof CompanyError) return json({ error: error.message, canSaveUnverified: error.canSaveUnverified }, error.status);
       console.error("Oddjobs agent API operation failed", {
