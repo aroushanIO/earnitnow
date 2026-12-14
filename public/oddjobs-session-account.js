@@ -1,4 +1,4 @@
-const pages = new Set(["/", "/about", "/search", "/sona", "/research", "/staking", "/ai-market", "/profile", "/work"]);
+const pages = new Set(["/", "/admin", "/about", "/search", "/sona", "/research", "/staking", "/ai-market", "/profile", "/work"]);
 const pagePath = location.pathname.replace(/\/$/, "") || "/";
 const unavailable = "#feature-unavailable";
 const walletAction = /^(trade|stake|unstake|governance)$/i;
@@ -119,14 +119,14 @@ function decorateSignup(control) {
 
   const label = {
     checking: "Checking…",
-    guest: "Sign up",
+    guest: "Set up profile",
     "signed-in": "Account",
     unavailable: "Account",
   }[accountState];
   const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
     if (text.parentElement?.closest(".oddjobs-account-summary")) continue;
-    const updated = text.data.replace(/^(\s*)(?:connect wallet|sign up|account|checking…)(\s*)$/i, "$1" + label + "$2");
+    const updated = text.data.replace(/^(\s*)(?:connect wallet|sign up|set up profile|account|checking…)(\s*)$/i, "$1" + label + "$2");
     if (updated !== text.data) text.data = updated;
   }
   control.querySelectorAll('img[alt]:not([alt=""])').forEach((image) => { image.alt = ""; });
@@ -308,7 +308,7 @@ function showSignup() {
     dialog.innerHTML = `
       <form method="dialog" class="oddjobs-entry-dismiss"><button class="oddjobs-signup-close" aria-label="Close sign-up">×</button></form>
       <header class="oddjobs-entry-header">
-        <h2 id="oddjobs-signup-title">Sign up for Oddjobs</h2>
+        <h2 id="oddjobs-signup-title">Sign in to KAGE</h2>
         <p>Sign in or create an account.</p>
       </header>
       <div class="oddjobs-auth-picker">
@@ -636,7 +636,7 @@ if (clerkQuery.get(callbackMarker) === "1") {
     signUpProtectCheckUrl: continuation("protect-check"),
     signInFallbackRedirectUrl: clerkFlowUrl(returnMarker),
     signUpFallbackRedirectUrl: clerkFlowUrl(returnMarker),
-  })).catch(() => showStatus("Sign-in interrupted", "Open Sign up to try again."));
+  })).catch(() => showStatus("Sign-in interrupted", "Open Set up profile to try again."));
 } else if (clerkQuery.get(formMarker) === "1") {
   loadClerk().then((clerk) => {
     const url = new URL(location.href);
@@ -650,18 +650,18 @@ if (clerkQuery.get(callbackMarker) === "1") {
     if (clerk.isSignedIn) return;
     if (flow === "retry") showSignup();
     else showClerkForm(clerk, step, signIn);
-  }).catch(() => showStatus("Sign-up unavailable", "Open Sign up to try again."));
+  }).catch(() => showStatus("Sign-up unavailable", "Open Set up profile to try again."));
 } else if (clerkQuery.get(returnMarker) === "1") {
   loadClerk().then((clerk) => {
     if (!clerk.isSignedIn) {
-      showStatus("Sign-in incomplete", "Open Sign up to try again.");
+      showStatus("Sign-in incomplete", "Open Set up profile to try again.");
       return;
     }
     const url = new URL(location.href);
     url.searchParams.delete(returnMarker);
     history.replaceState(history.state, "", url);
     finishSignIn(clerk);
-  }).catch(() => showStatus("Sign-in unavailable", "Open Sign up to try again."));
+  }).catch(() => showStatus("Sign-in unavailable", "Open Set up profile to try again."));
 }
 
 function stop(event) {
